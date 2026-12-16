@@ -240,9 +240,11 @@ Declared as the rules require: Google Gemini through the `google-genai` SDK. Res
 explanation request `gemini-3.5-flash-lite` (`DESK_FAST_MODEL`); the judge requests `gemini-3.5-flash` (`DESK_STRONG_MODEL`).
 When the preferred model was busy, the fallbacks in `desk/llm.py` answered (`gemini-3.1-flash-lite`, `gemini-3.6-flash`
 and the other of the two); in the submitted run they supplied most research answers and most judge answers.
-Citation checks are deterministic code, not model calls. The project key is on the free tier, which allows about 15 calls a minute per model, so
-`desk/llm.py` spreads calls evenly and moves a call to a sibling model (a fallback list per model) when the preferred
-one is busy, over quota or failing; measured throughput is about 20 calls a minute. Every call is cached by content
+Since then the judge's model is reserved for the judge: its free quota is 20 calls a day, and the other agents' overflow used to spend it.
+Citation checks are deterministic code, not model calls. The project key is on the free tier, which allows about 15 calls a minute per Lite model, so
+`desk/llm.py` spreads calls evenly and moves a call to the other Lite model when the preferred one is busy, over quota or
+failing. The judge waits up to 90 s for its own model before a Lite model may answer, and `outputs/run_meta.json` counts
+which model really answered each kind of request (`models.answered`). Every call is cached by content
 hash in `replay/llm_cache.jsonl.gz`, so re-runs only call for what changed, and `DESK_LLM=replay` answers from the cache
 without a key. `outputs/run_meta.json` records calls, cache hits and tokens. The free tier bills nothing; its `usd`
 figure is an estimate at list prices (only Flash-Lite has a price set, other models count tokens at $0 until

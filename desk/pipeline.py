@@ -1060,7 +1060,7 @@ class Desk:
                     "companies": len(rows),
                     "llm_usage": self.llm.usage,
                     "debate_rounds": self.rounds,
-                    "models": {"fast": FAST_MODEL, "strong": STRONG_MODEL},
+                    "models": {"fast": FAST_MODEL, "strong": STRONG_MODEL, "answered": self.llm.answered},
                     "agent_errors": {c: r.error for c, r in self.results.items() if r.error},
                 },
                 indent=1,

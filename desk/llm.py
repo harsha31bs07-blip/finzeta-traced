@@ -34,14 +34,18 @@ T = TypeVar("T", bound=BaseModel)
 
 # Tested Dec 9 2026 on the project key (free tier): 2.5-flash is closed to new users; Pro and Gemini 4 return quota 0;
 # 3.7/3.8-flash answer 503 under load. Research, debate and explanations use Flash-Lite; the judge uses Flash.
-# The key allows about 15 calls a minute per model, so calls are paced and rotated (see _Limiter).
+# The key allows about 15 calls a minute per Lite model, so calls are paced and rotated (see _Limiter).
+# Flash allows 20 calls a DAY, counted together for 3.5 and 3.6 (3.5-flash is answered by 3.6-flash, seen Dec 16 2026).
 FAST_MODEL = os.environ.get("DESK_FAST_MODEL", "gemini-3.5-flash-lite")
 STRONG_MODEL = os.environ.get("DESK_STRONG_MODEL", "gemini-3.5-flash")
-# Tried in order when the primary model is busy, over quota or failing.
+# Tried in order when the primary model is busy, over quota or failing. Flash-Lite calls never borrow Flash: they used
+# to spend its daily quota before the judge was asked.
 FALLBACKS = {
-    "gemini-3.5-flash-lite": ["gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.6-flash"],
-    "gemini-3.5-flash": ["gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
+    "gemini-3.5-flash-lite": ["gemini-3.1-flash-lite"],
+    "gemini-3.5-flash": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
 }
+STRONG_PATIENCE = 90.0  # seconds the judge waits for its own model before a Lite model may answer
+MAX_WAIT = 600.0  # a longer wait means a spent daily quota, not pacing
 # USD per 1M tokens (input, output). Override with DESK_PRICES='{"model": [in, out]}'.
 # List prices found for Flash-Lite only (ai.google.dev via aggregators, Dec 2026);
 # other models count tokens at $0 until set.
@@ -125,12 +129,12 @@ class _Limiter:
         reserved, ready, updated = state.get(model, (0.0, 0.0, 0.0))
         return (reserved, ready) if updated <= now else (0.0, 0.0)  # monotonic clock reset on reboot
 
-    def reserve(self, models: list[str]) -> tuple[str, float]:
-        """Pick a model and estimate when the caller should try to dispatch."""
+    def reserve(self, models: list[str], patience: float = 1.0) -> tuple[str, float]:
+        """Pick the first model if it is free within `patience` seconds, else the earliest; return it and the wait."""
         with self._transaction() as state:
             now = time.monotonic()
             slots = {m: max(now, *self._model(state, m, now)) for m in models}
-            pick = models[0] if slots[models[0]] - now <= 1.0 else min(models, key=slots.get)
+            pick = models[0] if slots[models[0]] - now <= patience else min(models, key=slots.get)
             _, ready = self._model(state, pick, now)
             state[pick] = (slots[pick] + self.gap, ready, now)
             return pick, slots[pick] - now
@@ -144,6 +148,8 @@ class _Limiter:
                 if ready <= now:
                     state[model] = (reserved, now + self.gap, now)
                     return
+            if ready - now > MAX_WAIT:
+                raise QuotaExhaustedError(f"{model} is out of quota for {(ready - now) / 3600:.1f} h")
             time.sleep(ready - now)
 
     def penalize(self, model: str, seconds: float) -> None:
@@ -156,6 +162,19 @@ class _Limiter:
 
 class ReplayMissError(RuntimeError):
     """Raised in replay mode when the cache has no answer for a request."""
+
+
+class QuotaExhaustedError(RuntimeError):
+    """Raised instead of sleeping until a daily quota resets."""
+
+
+def _retry_after(message: str) -> float | None:
+    """Seconds in an API hint such as "retry in 37.2s" or "retry in 23h6m16.8s"; None without a hint."""
+    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?", message)
+    if not m or not any(m.groups()):
+        return None
+    hours, minutes, seconds = (float(x or 0) for x in m.groups())
+    return hours * 3600 + minutes * 60 + seconds
 
 
 def passage_block(items: list[tuple[Document, Passage]]) -> str:
@@ -187,6 +206,7 @@ class LLM:
         self.cache: dict[str, dict] = {}
         self.lock = threading.Lock()
         self.usage = {"calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
+        self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
         self._api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
         quota = None
@@ -229,6 +249,7 @@ class LLM:
         tracing.note(model_requested=model, cache_hit=hit is not None)
         if hit is not None:
             self.usage["cache_hits"] += 1
+            self._answered(schema.__name__, hit["model"])
             tracing.note(model_used=hit["model"])
             return schema.model_validate(hit["out"])
         if self.mode == "replay":
@@ -248,6 +269,7 @@ class LLM:
             hit = self.cache.get(key)
         if hit is not None:
             self.usage["cache_hits"] += 1
+            self._answered("ToolTurn", hit["model"])
             return hit["out"], hit["model"]
         if self.mode == "replay":
             raise ReplayMissError("no cached answer for this tool turn")
@@ -255,8 +277,15 @@ class LLM:
         self._record(key, used, "ToolTurn", out, tin, tout)
         return out, used
 
+    def _answered(self, kind: str, used: str) -> None:
+        """Count which model answered, so a run can show who really made each decision."""
+        with self.lock:
+            counts = self.answered.setdefault(kind, {})
+            counts[used] = counts.get(used, 0) + 1
+
     def _record(self, key: str, used: str, kind: str, out: dict, tin: int, tout: int) -> None:
         """Cache one answer and add it to the cost meter."""
+        self._answered(kind, used)
         rec = {"key": key, "model": used, "schema": kind, "out": out, "in": tin, "outtok": tout}
         with self.lock:
             self.cache[key] = rec
@@ -275,21 +304,23 @@ class LLM:
         """Make one structured request with retries and fallbacks, returning output and model usage."""
         return self._retry(model, lambda m: self._call_once(m, system, prompt, schema, temperature))
 
-    def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int]]) -> tuple[dict, int, int, str]:
+    def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int, str]]) -> tuple[dict, int, int, str]:
         """Send a request with retries and fallbacks, returning its output, token counts and the model that answered."""
         models, last = [model, *FALLBACKS.get(model, [])], None
         for number in range(1, 9):
-            m, wait = self.limiter.reserve(models)
+            patience = STRONG_PATIENCE if model == STRONG_MODEL and number <= 4 else 1.0
+            m, wait = self.limiter.reserve(models, patience)
+            if wait > MAX_WAIT:
+                raise QuotaExhaustedError(f"{m} is out of quota for {wait / 3600:.1f} h") from last
             with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="reserve"):
                 time.sleep(wait)
             try:
                 with tracing.attempt(number, model, m):
-                    return (*send(m), m)
+                    return send(m)
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
-                hint = re.search(r"retry in ([\d.]+)s", msg)
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
-                    self.limiter.penalize(m, min(float(hint.group(1)) if hint else 30.0, 65.0))
+                    self.limiter.penalize(m, _retry_after(msg) or 30.0)
                 elif "503" in msg or "UNAVAILABLE" in msg:
                     self.limiter.penalize(m, 10.0)
                 else:
@@ -298,8 +329,8 @@ class LLM:
 
     def _call_once(
         self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float
-    ) -> tuple[dict, int, int]:
-        """Make one structured generation request and return parsed output and usage."""
+    ) -> tuple[dict, int, int, str]:
+        """Make one structured generation request and return parsed output, usage and the model that answered."""
         from google.genai import types
 
         cfg = types.GenerateContentConfig(
@@ -312,11 +343,11 @@ class LLM:
         with tracing.span(f"parse {schema.__name__}", "desk.parse"):
             data = r.parsed.model_dump() if isinstance(r.parsed, BaseModel) else json.loads(r.text)
             schema.model_validate(data)
-        return data, *_tokens(r)
+        return data, *_tokens(r), _served(r, model)
 
     def _turn_once(
         self, model: str, system: str, contents: list[types.Content], tools: list[dict]
-    ) -> tuple[dict, int, int]:
+    ) -> tuple[dict, int, int, str]:
         """Ask for one message that may call tools. Our loop runs the tools, so the SDK must not."""
         from google.genai import types
 
@@ -330,7 +361,7 @@ class LLM:
         content = r.candidates[0].content if r.candidates else None
         if content is None or not content.parts:
             raise ValueError("the model returned an empty message")
-        return content.model_dump(mode="json", exclude_none=True), *_tokens(r)
+        return content.model_dump(mode="json", exclude_none=True), *_tokens(r), _served(r, model)
 
     def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
         """Wait for a dispatch slot, then call the API."""
@@ -338,6 +369,11 @@ class LLM:
         with tracing.span(f"wait for rate limit {model}", "desk.wait", reason="dispatch"):
             self.limiter.dispatch(model)
         return models.generate_content(model=model, contents=contents, config=cfg)
+
+
+def _served(r: types.GenerateContentResponse, model: str) -> str:
+    """Return the model that answered, which can differ from the one asked: Google answers 3.5-flash with 3.6-flash."""
+    return getattr(r, "model_version", None) or model
 
 
 def _tokens(r: types.GenerateContentResponse) -> tuple[int, int]:

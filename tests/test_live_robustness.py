@@ -265,6 +265,67 @@ def test_two_limiters_share_model_slots_and_cooldown(monkeypatch, tmp_path):
     assert attempts[1] - attempts[0] == 30
 
 
+@pytest.mark.parametrize(
+    ("hint", "seconds"),
+    [
+        ("Please retry in 37.5s.", 37.5),
+        ("Please retry in 23h6m16.5s.", 83176.5),
+        ("Please retry in 5m2s.", 302),
+        ("Please retry in 850ms.", None),
+        ("RESOURCE_EXHAUSTED", None),
+    ],
+)
+def test_retry_hint_is_read_in_full(hint, seconds):
+    assert llm._retry_after(hint) == seconds
+
+
+def test_daily_quota_belongs_to_the_judge_and_is_not_retried(tmp_path, monkeypatch):
+    now = 1000.0
+
+    def sleep(seconds):
+        nonlocal now
+        now += seconds
+
+    class Answer(BaseModel):
+        ok: bool
+
+    sent, flash_left = [], 2
+
+    def generate_content(model, **_kwargs):
+        nonlocal flash_left
+        sent.append(model)
+        if "lite" not in model:
+            if not flash_left:
+                raise RuntimeError("429 RESOURCE_EXHAUSTED. Please retry in 23h6m16.8s.")
+            flash_left -= 1
+            return SimpleNamespace(parsed=Answer(ok=True), usage_metadata=None, model_version="gemini-3.6-flash")
+        return SimpleNamespace(parsed=Answer(ok=True), usage_metadata=None, model_version=model)
+
+    monkeypatch.setattr(llm, "time", SimpleNamespace(sleep=sleep, monotonic=lambda: now))
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr(gateway, "client", lambda: client)
+
+    for i in range(30):  # a burst of analyst calls rotates between the Lite models only
+        gateway.json("system", f"view {i}", Answer)
+    assert all("lite" in m for m in sent)
+
+    sent.clear()
+    for i in range(5):  # back-to-back verdicts: two from Flash, then one refused try, then Lite without asking again
+        gateway.json("system", f"verdict {i}", Answer, strong=True)
+    assert [m for m in sent if "lite" not in m] == [llm.STRONG_MODEL] * 3
+    assert len(sent) == 6
+    assert gateway.answered["Answer"]["gemini-3.6-flash"] == 2  # the model that answered, not the one asked
+
+    gateway.limiter.penalize("gemini-3.1-flash-lite", 80000)  # nobody sleeps until tomorrow
+    with pytest.raises(llm.QuotaExhaustedError):
+        gateway._retry("gemini-3.1-flash-lite", lambda m: None)
+    with pytest.raises(llm.QuotaExhaustedError):
+        gateway.limiter.dispatch("gemini-3.1-flash-lite")
+
+
 def test_warm_cache_reuses_start_up_results(tmp_path, monkeypatch):
     from desk.pipeline import _warm
 
