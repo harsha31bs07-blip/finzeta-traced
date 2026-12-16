@@ -12,3 +12,4 @@ beautifulsoup4>=4.12
 lxml>=5.0
 pypdf>=4.0
 pymupdf>=1.24
+sentry-sdk>=3.1

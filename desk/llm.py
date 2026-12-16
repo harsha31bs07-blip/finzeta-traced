@@ -23,7 +23,11 @@ from typing import TYPE_CHECKING, TypeVar
 
 from pydantic import BaseModel
 
+from . import tracing
+
 if TYPE_CHECKING:
+    from google.genai import types
+
     from .schemas import Document, Passage
 
 T = TypeVar("T", bound=BaseModel)
@@ -222,13 +226,38 @@ class LLM:
         key = self._key(model, system, prompt, schema, temperature)
         with self.lock:
             hit = self.cache.get(key)
+        tracing.note(model_requested=model, cache_hit=hit is not None)
         if hit is not None:
             self.usage["cache_hits"] += 1
+            tracing.note(model_used=hit["model"])
             return schema.model_validate(hit["out"])
         if self.mode == "replay":
             raise ReplayMissError(f"no cached answer for this {schema.__name__} request")
         out, tin, tout, used = self._call(model, system, prompt, schema, temperature)
-        rec = {"key": key, "model": used, "schema": schema.__name__, "out": out, "in": tin, "outtok": tout}
+        tracing.note(model_used=used)
+        self._record(key, used, schema.__name__, out, tin, tout)
+        return schema.model_validate(out)
+
+    def turn(self, model: str, system: str, contents: list[types.Content], tools: list[dict]) -> tuple[dict, str]:
+        """Return the model's next message in a tool conversation, as JSON data, and the model that wrote it."""
+        system = system + "\n\n" + UNTRUSTED_RULE
+        history = [c.model_dump(mode="json", exclude_none=True) for c in contents]
+        blob = json.dumps(["turn", model, system, history, tools], sort_keys=True)
+        key = hashlib.sha256(blob.encode()).hexdigest()
+        with self.lock:
+            hit = self.cache.get(key)
+        if hit is not None:
+            self.usage["cache_hits"] += 1
+            return hit["out"], hit["model"]
+        if self.mode == "replay":
+            raise ReplayMissError("no cached answer for this tool turn")
+        out, tin, tout, used = self._retry(model, lambda m: self._turn_once(m, system, contents, tools))
+        self._record(key, used, "ToolTurn", out, tin, tout)
+        return out, used
+
+    def _record(self, key: str, used: str, kind: str, out: dict, tin: int, tout: int) -> None:
+        """Cache one answer and add it to the cost meter."""
+        rec = {"key": key, "model": used, "schema": kind, "out": out, "in": tin, "outtok": tout}
         with self.lock:
             self.cache[key] = rec
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
@@ -239,18 +268,23 @@ class LLM:
             self.usage["input_tokens"] += tin
             self.usage["output_tokens"] += tout
             self.usage["usd"] += (tin * pin + tout * pout) / 1e6
-        return schema.model_validate(out)
 
     def _call(
         self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float
     ) -> tuple[dict, int, int, str]:
-        """Call a model with retries and fallbacks, returning output and model usage."""
+        """Make one structured request with retries and fallbacks, returning output and model usage."""
+        return self._retry(model, lambda m: self._call_once(m, system, prompt, schema, temperature))
+
+    def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int]]) -> tuple[dict, int, int, str]:
+        """Send a request with retries and fallbacks, returning its output, token counts and the model that answered."""
         models, last = [model, *FALLBACKS.get(model, [])], None
-        for _ in range(8):
+        for number in range(1, 9):
             m, wait = self.limiter.reserve(models)
-            time.sleep(wait)
+            with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="reserve"):
+                time.sleep(wait)
             try:
-                return (*self._call_once(m, system, prompt, schema, temperature), m)
+                with tracing.attempt(number, model, m):
+                    return (*send(m), m)
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
                 hint = re.search(r"retry in ([\d.]+)s", msg)
@@ -274,12 +308,41 @@ class LLM:
             response_mime_type="application/json",
             response_schema=schema,
         )
+        r = self._generate(model, prompt, cfg)
+        with tracing.span(f"parse {schema.__name__}", "desk.parse"):
+            data = r.parsed.model_dump() if isinstance(r.parsed, BaseModel) else json.loads(r.text)
+            schema.model_validate(data)
+        return data, *_tokens(r)
+
+    def _turn_once(
+        self, model: str, system: str, contents: list[types.Content], tools: list[dict]
+    ) -> tuple[dict, int, int]:
+        """Ask for one message that may call tools. Our loop runs the tools, so the SDK must not."""
+        from google.genai import types
+
+        cfg = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=0.2,
+            tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**t) for t in tools])],
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+        )
+        r = self._generate(model, contents, cfg)
+        content = r.candidates[0].content if r.candidates else None
+        if content is None or not content.parts:
+            raise ValueError("the model returned an empty message")
+        return content.model_dump(mode="json", exclude_none=True), *_tokens(r)
+
+    def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
+        """Wait for a dispatch slot, then call the API."""
         models = self.client().models
-        self.limiter.dispatch(model)
-        r = models.generate_content(model=model, contents=prompt, config=cfg)
-        data = r.parsed.model_dump() if isinstance(r.parsed, BaseModel) else json.loads(r.text)
-        schema.model_validate(data)
-        um = r.usage_metadata
-        tin = (um.prompt_token_count or 0) if um else 0
-        tout = ((um.candidates_token_count or 0) + (getattr(um, "thoughts_token_count", 0) or 0)) if um else 0
-        return data, tin, tout
+        with tracing.span(f"wait for rate limit {model}", "desk.wait", reason="dispatch"):
+            self.limiter.dispatch(model)
+        return models.generate_content(model=model, contents=contents, config=cfg)
+
+
+def _tokens(r: types.GenerateContentResponse) -> tuple[int, int]:
+    """Input and output tokens of a response; thinking tokens are billed as output."""
+    um = r.usage_metadata
+    if not um:
+        return 0, 0
+    return um.prompt_token_count or 0, (um.candidates_token_count or 0) + (getattr(um, "thoughts_token_count", 0) or 0)

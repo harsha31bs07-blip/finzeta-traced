@@ -10,6 +10,7 @@ import os
 import time
 from pathlib import Path
 
+from . import tracing
 from .data import load
 from .llm import LLM
 from .pipeline import Desk
@@ -34,6 +35,7 @@ def main() -> None:
     pf.add_argument("--period", default="5y", help="price history to pull")
     pf.add_argument("--days", type=int, default=400, help="how far back to pull filings and news")
     a = ap.parse_args()
+    tracing.init()
 
     if a.cmd == "fetch":
         from .fetch import fetch
@@ -70,6 +72,8 @@ def main() -> None:
     if a.cmd == "run":
         desk.run_all(a.companies)
         desk.write_outputs(a.out)
+        with tracing.span("cost meter", "desk.meter", run_id=tracing.RUN_ID, **desk.llm.usage):
+            pass  # the desk's own totals, to compare with the tokens Sentry saw
         print(
             json.dumps(
                 {

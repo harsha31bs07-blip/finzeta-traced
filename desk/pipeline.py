@@ -16,8 +16,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import pandas as pd
+import sentry_sdk
 
-from . import agents, guard, portfolio, quant
+from . import agents, guard, portfolio, quant, skeptic, tracing
 from .data import Market
 from .live import (
     _VALUE,
@@ -125,8 +126,17 @@ class FeedBusyError(Exception):
 class Desk:
     """Runs the research pipeline for every company and re-runs it when a feed item arrives."""
 
-    def __init__(self, market: Market, llm: LLM, horizon: int = HORIZON, rounds: int = 2, workers: int = 4):
+    def __init__(
+        self,
+        market: Market,
+        llm: LLM,
+        horizon: int = HORIZON,
+        rounds: int = 2,
+        workers: int = 4,
+        investigate: bool | None = None,
+    ):
         """Initialize market state, document screening, and forecast bookkeeping."""
+        self.investigate = os.environ.get("DESK_INVESTIGATE") == "1" if investigate is None else investigate
         self.m, self.llm, self.h, self.rounds, self.workers = market, llm, horizon, rounds, workers
         self.store = Store(market.docs)
         self.screening = _warm(guard.screen, market.docs)
@@ -197,6 +207,11 @@ class Desk:
 
     # ---------- one company ----------
     def analyse(self, company: str, emit: Callable[[str], None] = lambda msg: None) -> CompanyResult | None:
+        """Research, debate and judge one company in its own trace."""
+        with tracing.company_run("analyse", company):
+            return self._analyse(company, emit)
+
+    def _analyse(self, company: str, emit: Callable[[str], None]) -> CompanyResult | None:
         """Research, debate and judge one company; reuse the last result when its evidence is unchanged."""
         with self.lock:
             ev, key = self._evidence(company)
@@ -222,12 +237,16 @@ class Desk:
         claims: list[Claim] = []
         try:
             emit(f"{company}: research agent reads {len(ev)} accepted passages")
-            claims = [
-                check_claim(c, self.store, screening, metric_map)
-                for c in agents.research(self.llm, company, sector, ev, mets)
-            ]
+            drafts = agents.research(self.llm, company, sector, ev, mets)
+            with tracing.span("check citations", "desk.verify"):
+                claims = [check_claim(c, self.store, screening, metric_map) for c in drafts]
+                report = faithfulness(claims)
+                tracing.note(**{k: report[k] for k in ("claims", "verified", "dropped", "drop_reasons")})
             verified = [c for c in claims if c.verified]
             emit(f"{company}: {len(verified)}/{len(claims)} claims passed citation checks")
+            if self.investigate:
+                claims += self._investigate(company, verified, ev, screening, metric_map, emit)
+                verified = [c for c in claims if c.verified]
             views = agents.debate(self.llm, company, verified, mets, self.rounds)
             emit(f"{company}: debate - " + ", ".join(f"{v.agent.split()[0]} {v.stance}" for v in views))
             tier_of = {
@@ -267,12 +286,36 @@ class Desk:
                     ],
                 }
             )
+            tracing.note(p_base=round(float(row.p_base), 4), p_final=round(p_final, 4), adjustment=adj, lean=j.lean)
             emit(f"{company}: judge {j.lean} ({adj:+.2f} logit) -> {p_final:.0%}")
             res = CompanyResult(company, key, claims, fc, dropped_text=dropped, explanation_inputs=explanation_inputs)
         except Exception as e:
+            sentry_sdk.capture_exception(e)
             error = f"{_failure_reason(e)} at {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}"
             res = CompanyResult(company, key, claims, fc, error=error)
         return self._store_result(company, res, revision, attempt, emit)
+
+    def _investigate(
+        self,
+        company: str,
+        verified: list[Claim],
+        evidence: list[tuple[Document, Passage]],
+        screening: dict,
+        metrics: dict,
+        emit: Callable[[str], None],
+    ) -> list[Claim]:
+        """Run the skeptic's tool search; the desk carries on without it when it fails."""
+        read = {p.passage_id for _, p in evidence}
+        tools = skeptic.Toolbox(company, self.store, screening, metrics, read)
+        try:
+            found = skeptic.investigate(self.llm, company, verified, tools)
+        except Exception as e:
+            sentry_sdk.capture_exception(e)
+            emit(f"{company}: skeptic's search failed ({_failure_reason(e)}); continuing without it")
+            return []
+        ok = sum(c.verified for c in found)
+        emit(f"{company}: skeptic used {len(tools.log)} tool calls, {ok}/{len(found)} findings passed citation checks")
+        return found
 
     def _store_result(
         self, company: str, res: CompanyResult, revision: int, attempt: int, emit: Callable[[str], None]
@@ -296,6 +339,11 @@ class Desk:
         return res
 
     def explain(self, company: str, result: CompanyResult | None = None) -> None:
+        """Write the plain-language explanation of one company's forecast in its own trace."""
+        with tracing.company_run("explain", company):
+            self._explain(company, result)
+
+    def _explain(self, company: str, result: CompanyResult | None) -> None:
         """Write the plain-language explanation of one company's forecast."""
         with self.lock:
             r = self.results.get(company)

@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import guard
+from . import guard, tracing
 from .llm import LLM, passage_block
 from .schemas import (
     Citation,
@@ -99,7 +99,7 @@ def _metric_table(metrics: list[Metric]) -> str:
     return "\n".join(f"- {m.metric_id}: {m.value:+.4f} ({m.formula}; {m.window})" for m in metrics) or "- none"
 
 
-def _claim_table(claims: list[Claim]) -> str:
+def claim_table(claims: list[Claim]) -> str:
     """Format claims as a prompt-ready bullet list."""
     return (
         "\n".join(f"- [{c.claim_id}] ({c.polarity}, materiality {c.materiality}) {c.text}" for c in claims) or "- none"
@@ -122,29 +122,33 @@ def research(
         "price or return facts cite metric ids instead; write a number only if it appears in your quote or "
         "metric; skip anything you cannot quote. Prefer recent, official, material facts."
     )
-    out = llm.json(system, prompt, ResearchOut)
-    claims = []
-    for i, rc in enumerate(out.claims[:8], 1):
-        claims.append(
-            Claim(
-                claim_id=f"{company}:C{i}",
-                company=company,
-                text=rc.text,
-                polarity=rc.polarity,
-                materiality=rc.materiality,
-                metric_ids=rc.metric_ids,
-                citations=[
-                    Citation(doc_id=c.passage_id.split("#")[0], passage_id=c.passage_id, quote=c.quote)
-                    for c in rc.citations
-                ],
-            )
+    with tracing.agent("Research agent", company):
+        out = llm.json(system, prompt, ResearchOut)
+    return to_claims(company, out.claims[:8])
+
+
+def to_claims(company: str, found: list[RClaim], first: int = 1) -> list[Claim]:
+    """Number the model's claims and turn them into the desk's own type, not yet verified."""
+    return [
+        Claim(
+            claim_id=f"{company}:C{i}",
+            company=company,
+            text=rc.text,
+            polarity=rc.polarity,
+            materiality=rc.materiality,
+            metric_ids=rc.metric_ids,
+            citations=[
+                Citation(doc_id=c.passage_id.split("#")[0], passage_id=c.passage_id, quote=c.quote)
+                for c in rc.citations
+            ],
         )
-    return claims
+        for i, rc in enumerate(found, first)
+    ]
 
 
 def debate(llm: LLM, company: str, claims: list[Claim], metrics: list[Metric], rounds: int = 2) -> list[View]:
     """Collect one cited view per analyst, then let each analyst challenge another's weakest point."""
-    table, mt = _claim_table(claims), _metric_table(metrics)
+    table, mt = claim_table(claims), _metric_table(metrics)
     views: list[View] = []
     for name, mandate in ANALYSTS.items():
         system = f"You are the {name} on an AI research desk. {mandate} {ANON}"
@@ -153,7 +157,9 @@ def debate(llm: LLM, company: str, claims: list[Claim], metrics: list[Metric], r
             "Give your stance on whether it beats the index over four weeks and argue it from your mandate. "
             "Cite claim ids in brackets for every fact. If the evidence is thin, say so and lean neutral."
         )
-        v = llm.json(system, prompt, ViewOut)
+        with tracing.agent(name, company):
+            v = llm.json(system, prompt, ViewOut)
+            tracing.note(step="view", stance=v.stance)
         views.append(View(agent=name, stance=v.stance, argument=v.argument, claim_ids=v.claim_ids))
     if rounds >= CHALLENGE_ROUNDS:
         for v in views:
@@ -164,7 +170,9 @@ def debate(llm: LLM, company: str, claims: list[Claim], metrics: list[Metric], r
                 "Challenge the single weakest point in one of their arguments: name the agent, the claim id "
                 "it rests on, and your objection in 1-2 sentences, citing claim ids for facts."
             )
-            c = llm.json(system, prompt, ChallengeOut)
+            with tracing.agent(v.agent, company):
+                c = llm.json(system, prompt, ChallengeOut)
+                tracing.note(step="challenge")
             v.challenge_claim_id, v.challenge = c.claim_id, f"to {c.target_agent}: {c.objection}"
     return views
 
@@ -189,12 +197,14 @@ def judge(
     prompt = (
         f"Company {company}. Event: beats the index over the next four weeks.\n"
         f"Statistical model probability: {p_base:.2f} (historical base rate {base_rate:.2f}).\n\n"
-        f"Verified claims:\n{_claim_table(claims)}\n\nMetrics:\n{_metric_table(metrics)}\n\n"
+        f"Verified claims:\n{claim_table(claims)}\n\nMetrics:\n{_metric_table(metrics)}\n\n"
         f"Debate:\n{debate_txt}\n\nDecide: raise, keep or lower the probability, with strength 0-2. "
         "Only verified, material, official or independently reported claims can justify strength above 0. "
         "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
     )
-    j = llm.json(system, prompt, JudgeOut, strong=True)
+    with tracing.agent("Judge", company):
+        j = llm.json(system, prompt, JudgeOut, strong=True)
+        tracing.note(lean=j.lean, strength=j.strength, decisive_claims=len(j.decisive_claim_ids))
     # Preserve the original probability supplied to the cached explanation prompt.
     valid = [
         cid
@@ -262,10 +272,11 @@ def explain(
     prompt = (
         f"Company {company}: the desk estimates a {p_final:.0%} chance it beats the market index over the next "
         f"four weeks. Paper-portfolio weight: {in_portfolio:.0%}.\nThesis: {thesis}\n\n"
-        f"Verified claims:\n{_claim_table(claims)}\n\nExplain what this means and why, keeping claim ids in "
+        f"Verified claims:\n{claim_table(claims)}\n\nExplain what this means and why, keeping claim ids in "
         "brackets after facts. Say plainly that a probability is not a promise."
     )
-    return llm.json(system, prompt, ExplainOut)
+    with tracing.agent("Explainer", company):
+        return llm.json(system, prompt, ExplainOut)
 
 
 def adjust(p_base: float, adj: float) -> float:
