@@ -222,7 +222,7 @@ def test_two_limiters_share_model_slots_and_cooldown(monkeypatch, tmp_path):
         nonlocal now
         now += seconds
 
-    monkeypatch.setattr(llm.time, "monotonic", lambda: now)
+    monkeypatch.setattr(llm, "time", SimpleNamespace(sleep=sleep, monotonic=lambda: now, time=lambda: now))
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setenv("DESK_RPM", "12")
@@ -244,7 +244,6 @@ def test_two_limiters_share_model_slots_and_cooldown(monkeypatch, tmp_path):
     b.penalize(model, 30)
     sleep(wait)
     assert now < cooldown_end
-    monkeypatch.setattr(llm.time, "sleep", sleep)
     a.dispatch(pick)
     assert now == cooldown_end
 
@@ -271,7 +270,7 @@ def test_two_limiters_share_model_slots_and_cooldown(monkeypatch, tmp_path):
         ("Please retry in 37.5s.", 37.5),
         ("Please retry in 23h6m16.5s.", 83176.5),
         ("Please retry in 5m2s.", 302),
-        ("Please retry in 850ms.", None),
+        ("Please retry in 850ms.", 0.85),
         ("RESOURCE_EXHAUSTED", None),
     ],
 )
@@ -301,7 +300,7 @@ def test_daily_quota_belongs_to_the_judge_and_is_not_retried(tmp_path, monkeypat
             return SimpleNamespace(parsed=Answer(ok=True), usage_metadata=None, model_version="gemini-3.6-flash")
         return SimpleNamespace(parsed=Answer(ok=True), usage_metadata=None, model_version=model)
 
-    monkeypatch.setattr(llm, "time", SimpleNamespace(sleep=sleep, monotonic=lambda: now))
+    monkeypatch.setattr(llm, "time", SimpleNamespace(sleep=sleep, monotonic=lambda: now, time=lambda: now))
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
@@ -319,11 +318,177 @@ def test_daily_quota_belongs_to_the_judge_and_is_not_retried(tmp_path, monkeypat
     assert len(sent) == 6
     assert gateway.answered["Answer"]["gemini-3.6-flash"] == 2  # the model that answered, not the one asked
 
-    gateway.limiter.penalize("gemini-3.1-flash-lite", 80000)  # nobody sleeps until tomorrow
+    for lite in ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite"):  # nobody sleeps until tomorrow
+        gateway.limiter.penalize(lite, 80000)
     with pytest.raises(llm.QuotaExhaustedError):
         gateway._retry("gemini-3.1-flash-lite", lambda m: None)
     with pytest.raises(llm.QuotaExhaustedError):
         gateway.limiter.dispatch("gemini-3.1-flash-lite")
+
+
+class Verdict(BaseModel):
+    ok: bool
+
+
+@pytest.fixture
+def paced(tmp_path, monkeypatch):
+    """A live gateway on a fake clock; set `paced.answer` to a function that raises for a model that should fail."""
+    clock = SimpleNamespace(now=1_000_000.0)
+    run = SimpleNamespace(clock=clock, sent=[], answer=lambda model: None)
+
+    def sleep(seconds):
+        clock.now += seconds
+
+    def generate_content(model, **_kwargs):
+        run.sent.append(model)
+        run.answer(model)
+        return SimpleNamespace(parsed=Verdict(ok=True), usage_metadata=None, model_version=model)
+
+    fake_time = SimpleNamespace(sleep=sleep, monotonic=lambda: clock.now, time=lambda: clock.now)
+    monkeypatch.setattr(llm, "time", fake_time)
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    run.gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+    monkeypatch.setattr(run.gateway, "client", lambda: client)
+    return run
+
+
+def test_judge_patience_is_one_budget_for_the_whole_verdict(paced):
+    failures = {"gemini-3.5-flash-lite": 2, "gemini-3.1-flash-lite": 2}
+
+    def answer(model):
+        if model == llm.STRONG_MODEL:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. Please retry in 60s.")
+        if failures[model]:
+            failures[model] -= 1
+            raise RuntimeError("503 UNAVAILABLE")
+
+    paced.answer = answer
+    start = paced.clock.now
+    assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
+    assert paced.sent.count(llm.STRONG_MODEL) == 2  # at 0 s and 60 s; a third try would start after 90 s
+    assert paced.clock.now - start < 120
+
+
+def test_judge_does_not_sleep_through_a_cooldown_set_after_its_reservation(paced):
+    limiter, reserve = paced.gateway.limiter, paced.gateway.limiter.reserve
+
+    def reserve_then_cooldown(models, patience=1.0):
+        pick = reserve(models, patience)
+        if pick[0] == llm.STRONG_MODEL:
+            limiter.penalize(llm.STRONG_MODEL, 550)  # another process was refused in the meantime
+        return pick
+
+    limiter.reserve = reserve_then_cooldown
+    start = paced.clock.now
+    assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
+    assert "lite" in paced.sent[0] and paced.clock.now - start < 90
+
+
+def test_dispatch_limit_covers_cooldowns_that_follow_each_other(paced, monkeypatch):
+    limiter, sleep = paced.gateway.limiter, llm.time.sleep
+
+    def sleep_then_cooldown(seconds):
+        sleep(seconds)
+        limiter.penalize("flash", 60)
+
+    monkeypatch.setattr(llm.time, "sleep", sleep_then_cooldown)
+    limiter.penalize("flash", 60)
+    start = paced.clock.now
+    with pytest.raises(llm.QuotaExhaustedError):
+        limiter.dispatch("flash", 90)
+    assert paced.clock.now - start == 60
+
+
+def test_judge_leaves_a_model_that_keeps_sending_broken_json(paced):
+    def answer(model):
+        paced.clock.now += 5  # long enough for the next slot of the same model to be free
+        if model == llm.STRONG_MODEL:
+            raise ValueError("broken JSON")
+
+    paced.answer = answer
+    assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
+    assert paced.sent == [llm.STRONG_MODEL] * 4 + ["gemini-3.5-flash-lite"]
+
+
+def test_client_is_built_before_the_slot_is_taken(paced, monkeypatch):
+    order, client = [], paced.gateway.client()
+    dispatch = paced.gateway.limiter.dispatch
+    monkeypatch.setattr(paced.gateway, "client", lambda: order.append("client") or client)
+    monkeypatch.setattr(paced.gateway.limiter, "dispatch", lambda *a: order.append("slot") or dispatch(*a))
+    paced.gateway.json("system", "view", Verdict)
+    assert order[:2] == ["client", "slot"]
+
+
+@pytest.mark.parametrize("hint", ["", " Please retry in 37s."])
+def test_daily_quota_without_a_long_hint_is_not_retried(paced, hint):
+    def answer(model):
+        if model == llm.STRONG_MODEL:
+            raise RuntimeError(f"429 RESOURCE_EXHAUSTED. GenerateRequestsPerDayPerProjectPerModel-FreeTier{hint}")
+
+    paced.answer = answer
+    for i in range(3):
+        paced.gateway.json("system", f"verdict {i}", Verdict, strong=True)
+    assert paced.sent.count(llm.STRONG_MODEL) == 1
+
+
+@pytest.mark.parametrize("named", ["gemini-3.5-flash", "gemini-3.6-flash"])
+def test_cached_tool_turn_by_the_strong_model_does_not_send_the_next_one_there(paced, monkeypatch, named):
+    asked = []
+    monkeypatch.setattr(paced.gateway, "_turn_once", lambda m, *_: asked.append(m) or ({}, 0, 0, m))
+    paced.gateway.turn(named, "system", [], [])
+    assert asked == [llm.FAST_MODEL]
+
+
+def test_either_lite_model_can_stand_in_for_the_other(paced):
+    for busy, other in [
+        ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite"),
+        ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"),
+    ]:
+        paced.clock.now += 1000
+        paced.gateway.limiter.penalize(busy, 60)
+        assert paced.gateway._retry(busy, lambda m: m) == other
+
+
+def test_refused_calls_do_not_push_the_queue_back(paced):
+    limiter, lite = paced.gateway.limiter, "gemini-3.5-flash-lite"
+    limiter.penalize(lite, 5000)
+    for _ in range(150):
+        assert limiter.reserve([lite])[1] > llm.MAX_WAIT
+    paced.clock.now += 5001
+    assert limiter.reserve([lite])[1] == 0
+
+
+def test_daily_penalty_ends_on_time_after_a_reboot(tmp_path, monkeypatch):
+    clock = SimpleNamespace(uptime=1000.0, wall=1_000_000.0)
+    monkeypatch.setattr(llm, "time", SimpleNamespace(monotonic=lambda: clock.uptime, time=lambda: clock.wall))
+    state = tmp_path / "quota.json"
+    llm._Limiter(13, state).penalize("flash", 80000)
+    clock.uptime, clock.wall = 10.0, clock.wall + 3600  # rebooted an hour later: still out of quota
+    assert llm._Limiter(13, state).reserve(["flash"])[1] == pytest.approx(76400)
+    clock.uptime, clock.wall = 1010.0, clock.wall + 80000  # rebooted the next day: free again
+    assert llm._Limiter(13, state).reserve(["flash"])[1] == 0
+
+
+def test_threads_share_one_gemini_client(tmp_path, monkeypatch):
+    from google import genai
+
+    made = []
+
+    def slow_client(api_key):
+        time.sleep(0.05)  # long enough for every thread to find no client yet
+        made.append(api_key)
+        return object()
+
+    monkeypatch.setattr(genai, "Client", slow_client)
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    with ThreadPoolExecutor(4) as pool:
+        clients = list(pool.map(lambda _: gateway.client(), range(4)))
+    assert len(made) == 1
+    assert len({id(c) for c in clients}) == 1
 
 
 def test_warm_cache_reuses_start_up_results(tmp_path, monkeypatch):

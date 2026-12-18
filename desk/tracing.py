@@ -16,13 +16,37 @@ from typing import Any
 
 import sentry_sdk
 import sentry_sdk.ai
+from sentry_sdk.integrations.argv import ArgvIntegration
+from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.google_genai import GoogleGenAIIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 RUN_ID = uuid.uuid4().hex[:8]  # groups the traces of one process
+_PRIVATE = [
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email]"),
+    (
+        re.compile(
+            r"(?i)(?:\+ ?91(?:[ ()/\xa0-]{0,3}\d){10}(?!\d)"  # an Indian number, or any number with a phone label
+            r"|\b(?:tele(?:phone|fax)?|phone|ph|tel|fax|mobile|epabx)\b[^\w\n]{0,5}(?:(?:nos?|number)\b[^\w\n]{0,5})?"
+            r"\d[\d ()/\xa0-]{6,}\d)(?: ?[,/] ?\d[\d ()/\xa0-]{6,}\d)*"
+        ),
+        "[phone]",
+    ),
+    (
+        re.compile(
+            r"(?i)(?:[a-z]:[\\/]+users[\\/]+[^\\/\"\n]{1,64}|/(?:home|users)/(?:[^/\"\n]{1,64}(?=/)|[^/\s\"']+))"
+        ),
+        "~",
+    ),
+]
+_DROPPED = ("abs_path", "process.command_args")  # they name folders of the machine that runs the desk
 
 
 def init(**options: Any) -> bool:
-    """Start Sentry when SENTRY_DSN is set. Prompts quote public filings, so they are sent; visitor data is not."""
+    """Start Sentry when SENTRY_DSN is set. Prompts quote public filings, so they are sent, without contact details.
+
+    Nothing about visitors or this machine is sent: web requests are not traced, and `_clean` sees every span and event.
+    """
     options.setdefault("dsn", os.environ.get("SENTRY_DSN"))
     if not options["dsn"]:
         return False
@@ -30,6 +54,10 @@ def init(**options: Any) -> bool:
     sentry_sdk.init(
         traces_sample_rate=1.0,
         integrations=[GoogleGenAIIntegration()],
+        disabled_integrations=[ArgvIntegration, FastApiIntegration, StarletteIntegration],
+        server_name="desk",
+        before_send=lambda event, _hint: _clean(event),
+        before_send_span=lambda span, _hint: _clean_span(span),
         data_collection={
             "gen_ai": {"inputs": True, "outputs": True},
             "user_info": False,
@@ -42,6 +70,27 @@ def init(**options: Any) -> bool:
         **options,
     )
     return True
+
+
+def _clean(value: Any) -> Any:
+    """Copy a span or event without contact details, local folders or the command line."""
+    if isinstance(value, str):
+        for pattern, label in _PRIVATE:
+            value = pattern.sub(label, value)
+        return value
+    if isinstance(value, dict):
+        return {k: _clean(v) for k, v in value.items() if k not in _DROPPED}
+    if isinstance(value, (list, tuple)):
+        return [_clean(v) for v in value]
+    return value
+
+
+def _clean_span(span: dict) -> dict:
+    """Clean a span, or empty it when that fails: the SDK would send the original after an error here."""
+    try:
+        return _clean(span)
+    except Exception:
+        return {**span, "name": "span removed: cleaning failed", "attributes": {}}
 
 
 def span(name: str, op: str, **attributes: Any):

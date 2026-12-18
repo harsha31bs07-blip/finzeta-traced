@@ -42,10 +42,14 @@ STRONG_MODEL = os.environ.get("DESK_STRONG_MODEL", "gemini-3.5-flash")
 # to spend its daily quota before the judge was asked.
 FALLBACKS = {
     "gemini-3.5-flash-lite": ["gemini-3.1-flash-lite"],
+    "gemini-3.1-flash-lite": ["gemini-3.5-flash-lite"],
     "gemini-3.5-flash": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
 }
-STRONG_PATIENCE = 90.0  # seconds the judge waits for its own model before a Lite model may answer
+STRONG_PATIENCE = (
+    90.0  # seconds one verdict, in total, waits for the judge's own model while a Lite model is free sooner
+)
 MAX_WAIT = 600.0  # a longer wait means a spent daily quota, not pacing
+DAILY_PENALTY = 3600.0  # least time off for a model whose daily quota is spent, when the API gives no or a short hint
 # USD per 1M tokens (input, output). Override with DESK_PRICES='{"model": [in, out]}'.
 # List prices found for Flash-Lite only (ai.google.dev via aggregators, Dec 2026);
 # other models count tokens at $0 until set.
@@ -125,37 +129,40 @@ class _Limiter:
 
     @staticmethod
     def _model(state: dict, model: str, now: float) -> tuple[float, float]:
-        """Return model timing state, resetting it after a monotonic clock reset."""
+        """Return model timing state, in wall-clock time so that it stays right after a reboot."""
         reserved, ready, updated = state.get(model, (0.0, 0.0, 0.0))
-        return (reserved, ready) if updated <= now else (0.0, 0.0)  # monotonic clock reset on reboot
+        return (reserved, ready) if updated <= now else (0.0, 0.0)  # the clock was set back
 
     def reserve(self, models: list[str], patience: float = 1.0) -> tuple[str, float]:
         """Pick the first model if it is free within `patience` seconds, else the earliest; return it and the wait."""
         with self._transaction() as state:
-            now = time.monotonic()
+            now = time.time()
             slots = {m: max(now, *self._model(state, m, now)) for m in models}
             pick = models[0] if slots[models[0]] - now <= patience else min(models, key=slots.get)
-            _, ready = self._model(state, pick, now)
-            state[pick] = (slots[pick] + self.gap, ready, now)
-            return pick, slots[pick] - now
+            wait = slots[pick] - now
+            if wait <= MAX_WAIT:  # the caller refuses a longer wait, so it must not take a slot
+                _, ready = self._model(state, pick, now)
+                state[pick] = (slots[pick] + self.gap, ready, now)
+            return pick, wait
 
-    def dispatch(self, model: str) -> None:
-        """Wait for a slot, checking the shared cooldown immediately before dispatch."""
+    def dispatch(self, model: str, limit: float = MAX_WAIT) -> None:
+        """Wait up to `limit` seconds for a slot, checking the shared cooldown immediately before dispatch."""
+        end = time.time() + limit
         while True:
             with self._transaction() as state:
-                now = time.monotonic()
+                now = time.time()
                 reserved, ready = self._model(state, model, now)
                 if ready <= now:
                     state[model] = (reserved, now + self.gap, now)
                     return
-            if ready - now > MAX_WAIT:
-                raise QuotaExhaustedError(f"{model} is out of quota for {(ready - now) / 3600:.1f} h")
+            if ready > end:
+                raise QuotaExhaustedError(f"{model} is not free for {ready - now:.0f} s")
             time.sleep(ready - now)
 
     def penalize(self, model: str, seconds: float) -> None:
         """Delay all dispatches for the model, including previously reserved slots."""
         with self._transaction() as state:
-            now = time.monotonic()
+            now = time.time()
             reserved, ready = self._model(state, model, now)
             state[model] = (reserved, max(ready, now + seconds), now)
 
@@ -165,16 +172,16 @@ class ReplayMissError(RuntimeError):
 
 
 class QuotaExhaustedError(RuntimeError):
-    """Raised instead of sleeping until a daily quota resets."""
+    """Raised instead of sleeping longer than the caller allows, for example until a daily quota resets."""
 
 
 def _retry_after(message: str) -> float | None:
     """Seconds in an API hint such as "retry in 37.2s" or "retry in 23h6m16.8s"; None without a hint."""
-    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)s)?", message)
+    m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(m?)s)?", message)
     if not m or not any(m.groups()):
         return None
-    hours, minutes, seconds = (float(x or 0) for x in m.groups())
-    return hours * 3600 + minutes * 60 + seconds
+    hours, minutes, seconds = (float(x or 0) for x in m.groups()[:3])
+    return hours * 3600 + minutes * 60 + (seconds / 1000 if m[4] else seconds)
 
 
 def passage_block(items: list[tuple[Document, Passage]]) -> str:
@@ -228,14 +235,15 @@ class LLM:
         return hashlib.sha256(blob.encode()).hexdigest()
 
     def client(self):
-        """Return the Gemini client, created on first use from the key in the environment."""
-        if self._client is None:
-            from google import genai
+        """Return the one Gemini client, created on first use. A second one would close the first while it is in use."""
+        with self.lock:
+            if self._client is None:
+                from google import genai
 
-            if not self._api_key:
-                raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
-            self._client = genai.Client(api_key=self._api_key)
-        return self._client
+                if not self._api_key:
+                    raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
+                self._client = genai.Client(api_key=self._api_key)
+            return self._client
 
     def json(self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2) -> T:
         """Return the model's answer as a validated schema object, from the cache when possible."""
@@ -261,6 +269,8 @@ class LLM:
 
     def turn(self, model: str, system: str, contents: list[types.Content], tools: list[dict]) -> tuple[dict, str]:
         """Return the model's next message in a tool conversation, as JSON data, and the model that wrote it."""
+        if self.fake is not None:
+            return {"role": "model", "parts": [{"text": "A fake run uses no tools."}]}, model
         system = system + "\n\n" + UNTRUSTED_RULE
         history = [c.model_dump(mode="json", exclude_none=True) for c in contents]
         blob = json.dumps(["turn", model, system, history, tools], sort_keys=True)
@@ -273,6 +283,8 @@ class LLM:
             return hit["out"], hit["model"]
         if self.mode == "replay":
             raise ReplayMissError("no cached answer for this tool turn")
+        if model not in (FAST_MODEL, *FALLBACKS.get(FAST_MODEL, [])):
+            model = FAST_MODEL  # an old cached turn can name the judge's model; a new call must not spend its quota
         out, tin, tout, used = self._retry(model, lambda m: self._turn_once(m, system, contents, tools))
         self._record(key, used, "ToolTurn", out, tin, tout)
         return out, used
@@ -307,20 +319,30 @@ class LLM:
     def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int, str]]) -> tuple[dict, int, int, str]:
         """Send a request with retries and fallbacks, returning its output, token counts and the model that answered."""
         models, last = [model, *FALLBACKS.get(model, [])], None
+        deadline = time.monotonic() + STRONG_PATIENCE
         for number in range(1, 9):
-            patience = STRONG_PATIENCE if model == STRONG_MODEL and number <= 4 else 1.0
+            if number == 5 and model == STRONG_MODEL:
+                models = models[1:] or models  # the last four tries are for the Lite models
+            patience = max(1.0, deadline - time.monotonic()) if models[0] == STRONG_MODEL else 1.0
             m, wait = self.limiter.reserve(models, patience)
             if wait > MAX_WAIT:
                 raise QuotaExhaustedError(f"{m} is out of quota for {wait / 3600:.1f} h") from last
             with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="reserve"):
                 time.sleep(wait)
             try:
+                self.client()  # built before the slot is taken, so that a slow start does not bunch the first calls
                 with tracing.attempt(number, model, m):
+                    left = max(1.0, deadline - time.monotonic())
+                    with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="dispatch"):
+                        self.limiter.dispatch(m, left if m == STRONG_MODEL else MAX_WAIT)
                     return send(m)
+            except QuotaExhaustedError as e:  # a cooldown set by another thread or process: pick again
+                last = e
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
                 if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
-                    self.limiter.penalize(m, _retry_after(msg) or 30.0)
+                    rest = _retry_after(msg) or 30.0
+                    self.limiter.penalize(m, max(rest, DAILY_PENALTY) if "PerDay" in msg else rest)
                 elif "503" in msg or "UNAVAILABLE" in msg:
                     self.limiter.penalize(m, 10.0)
                 else:
@@ -364,11 +386,8 @@ class LLM:
         return content.model_dump(mode="json", exclude_none=True), *_tokens(r), _served(r, model)
 
     def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
-        """Wait for a dispatch slot, then call the API."""
-        models = self.client().models
-        with tracing.span(f"wait for rate limit {model}", "desk.wait", reason="dispatch"):
-            self.limiter.dispatch(model)
-        return models.generate_content(model=model, contents=contents, config=cfg)
+        """Call the API; _retry has already waited for a dispatch slot."""
+        return self.client().models.generate_content(model=model, contents=contents, config=cfg)
 
 
 def _served(r: types.GenerateContentResponse, model: str) -> str:
