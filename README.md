@@ -9,11 +9,14 @@ risk-managed **paper** portfolio, then explains it in plain language.
 > probability is not a promise. FinZeta works from live Indian market data and cites the source of every fact
 > (see [Data sources](#data-sources)).
 
-**Status (final submission, Dec 10):** running on live Indian market data: NSE filings and results with their PDF text,
+**Traced with [Sentry Agent Tracing](#sentry-agent-tracing):** every agent, model call, tool call and token. The traces
+showed that the judge, the one agent that decides, rarely got the model it asked for.
+
+**Status:** the desk was built on Dec 9-10, 2026; tracing, the skeptic's own tool calls and the quota fix came after. It runs on live Indian market data: NSE filings and results with their PDF text,
 RBI policy releases, news feeds and five years of NIFTY 50 prices, kept in a compressed snapshot under `data/`
 (`python -m desk fetch` rebuilds it; while the app runs, items added to the live feed are checked against NSE and RBI
-live, and prices stay as of the snapshot). `outputs/` holds the batch run over all 50 companies, and `python -m pytest`
-runs 310 tests (the Market Shock drills and the web UI accessibility checks among them), mostly on a small **synthetic
+live, and prices stay as of the snapshot). `outputs/` holds the Dec 9 batch run over all 50 companies (before tracing), and `python -m pytest`
+runs the tests (the Market Shock drills and the web UI accessibility checks among them), mostly on a small **synthetic
 test market** under `tests/` (made-up companies, used only by the tests and never reported as results), plus checks over
 the shipped snapshot and results (every verified citation must highlight its passage).
 
@@ -36,6 +39,62 @@ feed (filings, results, calls, macro, news, social)
   ├─ 7. Portfolio ───── long-only paper book with name/sector/cash limits, drawdown brake, stress tests (portfolio.py)
   └─ 8. Explain ─────── plain language; every fact in the text must trace to a verified claim (agents.faithful_text)
 ```
+
+## Sentry Agent Tracing
+
+### See a trace without any key
+
+```bash
+pip install -r requirements-dev.txt
+python -m tests.trace_demo           # prints the trace of one made-up company
+python -m tests.trace_demo --send    # or sends it to the project in SENTRY_DSN, environment "trace-demo"
+```
+
+The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
+network refuses the judge's model, and the trace shows a Lite model answering for it.
+
+### Trace a real run
+
+```bash
+export SENTRY_DSN=...  SENTRY_ENVIRONMENT=dev        # no DSN: nothing is sent
+export GEMINI_API_KEY=...
+export DESK_INVESTIGATE=1                            # the skeptic searches the filings with its own tool calls
+export DESK_CACHE=runs/dev/cache.jsonl.gz            # a fresh cache, so that every answer is a real model call
+python -m desk run --companies INFY ONGC --out runs/dev/outputs
+```
+
+`DESK_LLM=replay` is not a way to see model calls: saved answers give agent spans only, with no model, tool or token data.
+
+### What is recorded
+
+| Span | From | What it answers |
+|---|---|---|
+| `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
+| `invoke_agent <agent>` | `tracing.agent` | who worked, the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`) |
+| `chat <model>` | Sentry's Google GenAI integration | every attempt with its tokens, also the failed ones; `finzeta.attempt`, `finzeta.fallback` |
+| `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
+| `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
+| `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
+
+Prompts and answers are sent, because they quote public filings. `tracing._clean` first removes e-mail addresses, phone
+numbers, local folders and the command line; web visitors are not traced.
+
+### What the traces showed
+
+In Sentry's trace explorer, filter `span.op:gen_ai.chat gen_ai.agent.name:Judge span.status:ok` and group by
+`gen_ai.response.model`. The same 15 companies, three runs on the free tier (the strong model allows 20 calls a day):
+
+| | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 |
+|---|---|---|---|
+| Verdicts by the judge's own model | 3 of 15 | 15 of 15 | 2 of 15 |
+| Its answers spent by other agents | 15 | 0 | 0 |
+| Failed calls to it | 38 | 1 | 22 |
+
+- **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and used up its day. A Lite
+  verdict is a successful span, so the swap only shows when the judge's answers are grouped by model. Now only the judge may use that model.
+- **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
+  disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers.
+- **Not shown:** that the strong model judges better. There is no outcome data for that yet.
 
 ## The eight requirements, in code
 
@@ -130,7 +189,7 @@ the next 20 trading days). The numbers are honest, including the unflattering on
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q                                  # 310 tests (synthetic test market and UI checks), no API key
+python -m pytest -q                                  # synthetic test market and UI checks, no API key
 
 python -m desk fetch --out data                      # refresh the snapshot from the live sources (about 10 minutes)
 python -m desk fetch --out data --only news rbi      # or only some sources: universe prices nse rbi news
@@ -170,7 +229,7 @@ python -m ruff format --check desk tests
 python -m pytest                         # every test runs offline, no API key
 ```
 
-Code map: `desk/pipeline.py` is the engine (`Desk.add_item` is a short sequence of named steps: duplicate check, admit, verdict, rate scenario, refresh); `desk/app.py` serves it; `desk/static/app.js` is the page, with one function per panel (`companyHtml`, `renderFeedResult`, `renderScenario`, `renderReflected`).
+Code map: `desk/tracing.py` is the Sentry setup; `desk/pipeline.py` is the engine (`Desk.add_item` is a short sequence of named steps: duplicate check, admit, verdict, rate scenario, refresh); `desk/app.py` serves it; `desk/static/app.js` is the page, with one function per panel (`companyHtml`, `renderFeedResult`, `renderScenario`, `renderReflected`).
 
 `.github/workflows/ci.yml` runs the same checks on pushes to `main` and on pull requests, in replay mode with no key.
 
@@ -243,8 +302,10 @@ and the other of the two); in the submitted run they supplied most research answ
 Since then the judge's model is reserved for the judge: its free quota is 20 calls a day, and the other agents' overflow used to spend it.
 Citation checks are deterministic code, not model calls. The project key is on the free tier, which allows about 15 calls a minute per Lite model, so
 `desk/llm.py` spreads calls evenly and moves a call to the other Lite model when the preferred one is busy, over quota or
-failing. The judge waits up to 90 s for its own model before a Lite model may answer, and `outputs/run_meta.json` counts
-which model really answered each kind of request (`models.answered`). Every call is cached by content
+failing. The judge waits up to 90 s for a free slot on its own model before a Lite model may answer (a call already sent has no
+time limit), and a new run counts in its `run_meta.json` which model really answered each kind of request
+(`models.answered`; the saved Dec 9 run is older and has no such count). Google answers `gemini-3.5-flash` with `gemini-3.6-flash`, so that is the name in
+the counts. Every call is cached by content
 hash in `replay/llm_cache.jsonl.gz`, so re-runs only call for what changed, and `DESK_LLM=replay` answers from the cache
 without a key. `outputs/run_meta.json` records calls, cache hits and tokens. The free tier bills nothing; its `usd`
 figure is an estimate at list prices (only Flash-Lite has a price set, other models count tokens at $0 until

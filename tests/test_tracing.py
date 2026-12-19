@@ -18,6 +18,7 @@ from desk import app as webapp
 from desk.pipeline import Desk
 from desk.schemas import Claim, DocStatus, Document, Kind
 
+from . import trace_demo
 from .synthetic import fake_llm, market
 
 SCHEMAS = [agents.ResearchOut, agents.ViewOut, agents.ChallengeOut, agents.JudgeOut, agents.ExplainOut]
@@ -105,8 +106,10 @@ class Gemini:
         return reply([{"text": json.dumps(fake_llm(model, "", prompt, schema))}], model)
 
 
-@pytest.fixture
-def run(sentry, tmp_path, monkeypatch):
+def trace_one_company(folder, monkeypatch):
+    """Analyse and explain S01 with the real client; without a key the gateway keeps off this machine's quota file."""
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     clock = SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic, time=time.time)
     monkeypatch.setattr(llm, "time", clock)  # not time.sleep itself: Sentry's own threads use it
     monkeypatch.setattr(llm._Limiter, "dispatch", lambda self, model, limit: None)
@@ -122,13 +125,19 @@ def run(sentry, tmp_path, monkeypatch):
             text=f"{QUOTE}. The audit committee has noted the letter.",
         )
     )
-    gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    gateway = llm.LLM(mode="live", cache_path=folder / "answers.gz")
     http = httpx.Client(transport=httpx.MockTransport(Gemini()))
     gateway._client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
     desk = Desk(m, gateway, workers=2, investigate=True)
     desk.run_all(["S01"], emit=lambda msg: None)
     sentry_sdk.flush()
-    return desk, sentry
+    return desk
+
+
+@pytest.fixture
+def run(sentry, tmp_path, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "real-key")  # a developer's key must not tie the test to the real quota
+    return trace_one_company(tmp_path, monkeypatch), sentry
 
 
 def test_trace_shows_agents_models_tools_and_tokens(run):
@@ -280,6 +289,15 @@ def test_fake_gateway_never_calls_the_api(monkeypatch):
     desk = Desk(market(), gateway, workers=1, investigate=True)
     desk.run_all(["S01"], emit=lambda msg: None)
     assert not desk.results["S01"].error
+
+
+def test_trace_demo_prints_agents_models_tokens_and_tools(capsys):
+    trace_demo.main([])
+    out = capsys.readouterr().out
+    assert "invoke_agent Judge" in out
+    assert f"chat {llm.STRONG_MODEL}  ERROR" in out  # the judge's model refuses, and a Lite model answers for it
+    assert "tokens 100 in, 25 out" in out
+    assert "execute_tool find_passage" in out and "[empty]" in out
 
 
 def test_tracing_is_off_without_a_dsn(monkeypatch):
