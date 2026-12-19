@@ -22,13 +22,17 @@ from sentry_sdk.integrations.google_genai import GoogleGenAIIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
 
 RUN_ID = uuid.uuid4().hex[:8]  # groups the traces of one process
+_ESCAPED = r"\\+(?:u(?:00a0|20[0-2][0-9a-f])|[nrt])"  # a special space or dash, or a line break, inside JSON text
+_GAP = rf"(?:[ ()/\xa0\u2000-\u202f-]|{_ESCAPED})"
+_AFTER_LABEL = rf"(?:\W|{_ESCAPED}){{0,5}}"
 _PRIVATE = [
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email]"),
     (
         re.compile(
-            r"(?i)(?:\+ ?91(?:[ ()/\xa0-]{0,3}\d){10}(?!\d)"  # an Indian number, or any number with a phone label
-            r"|\b(?:tele(?:phone|fax)?|phone|ph|tel|fax|mobile|epabx)\b[^\w\n]{0,5}(?:(?:nos?|number)\b[^\w\n]{0,5})?"
-            r"\d[\d ()/\xa0-]{6,}\d)(?: ?[,/] ?\d[\d ()/\xa0-]{6,}\d)*"
+            rf"(?i)(?:\+ ?91(?:(?:{_GAP}|\s){{0,3}}\d){{10}}(?!\d)"  # an Indian number, or one with a phone label
+            rf"|(?:\b|(?<=\\[nrt]))(?:tele(?:phone|fax)?|phone|ph|tel|fax|mob(?:ile)?|epabx)\b{_AFTER_LABEL}"
+            rf"(?:(?:nos?|number)\b{_AFTER_LABEL})?"
+            rf"\d(?:\d|{_GAP}){{6,}}\d)(?: ?[,/] ?\d(?:\d|{_GAP}){{6,}}\d)*"
         ),
         "[phone]",
     ),
@@ -103,6 +107,14 @@ def note(**attributes: Any) -> None:
     current = sentry_sdk.get_current_span()
     if current is not None:
         current.set_attributes(_named(attributes))
+
+
+def failed(error: Exception) -> None:
+    """Mark the open span as failed when the desk handles the error and carries on."""
+    current = sentry_sdk.get_current_span()
+    if current is not None:
+        current.status = "error"
+        current.set_attribute("error.type", type(error).__name__)
 
 
 @contextmanager

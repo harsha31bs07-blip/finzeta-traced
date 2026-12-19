@@ -106,13 +106,17 @@ class Gemini:
         return reply([{"text": json.dumps(fake_llm(model, "", prompt, schema))}], model)
 
 
+def skip_waits(monkeypatch):
+    clock = SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic, time=time.time)
+    monkeypatch.setattr(llm, "time", clock)  # not time.sleep itself: Sentry's own threads use it
+    monkeypatch.setattr(llm._Limiter, "dispatch", lambda self, model, limit: None)
+
+
 def trace_one_company(folder, monkeypatch):
     """Analyse and explain S01 with the real client; without a key the gateway keeps off this machine's quota file."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    clock = SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic, time=time.time)
-    monkeypatch.setattr(llm, "time", clock)  # not time.sleep itself: Sentry's own threads use it
-    monkeypatch.setattr(llm._Limiter, "dispatch", lambda self, model, limit: None)
+    skip_waits(monkeypatch)
     m = market()
     m.docs.append(
         Document(
@@ -173,6 +177,51 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     assert {s["gen_ai.conversation.id"] for s in ai} == {f"{tracing.RUN_ID}-S01"}
     assert len({s["trace"] for s in ai}) == 2
     assert "secret-key" not in json.dumps(sentry.spans) + json.dumps(sentry.events, default=str)
+
+
+def company_spans(sentry):
+    sentry_sdk.flush()
+    return {s["name"]: (s["status"], attrs(s).get("error.type")) for s in sentry.spans if s["is_segment"]}
+
+
+def test_failed_analysis_is_an_error_in_the_trace(sentry, tmp_path):
+    desk = Desk(market(), llm.LLM(mode="replay", cache_path=tmp_path / "empty.gz"), workers=1)
+    desk.analyse("S01")
+    assert desk.results["S01"].error
+    assert company_spans(sentry) == {"analyse S01": ("error", "ReplayMissError")}
+
+
+def test_failed_explanation_is_an_error_in_the_trace(sentry, monkeypatch):
+    desk = Desk(market(), llm.LLM(fake=fake_llm), workers=1)
+
+    def broken(*_args):
+        raise RuntimeError("no answer")
+
+    monkeypatch.setattr(agents, "explain", broken)
+    desk.run_all(["S01"], emit=lambda msg: None)
+    assert not desk.results["S01"].error
+    assert company_spans(sentry) == {"analyse S01": ("ok", None), "explain S01": ("error", "RuntimeError")}
+
+
+def test_empty_tool_turn_is_an_error_and_tool_tokens_are_counted(sentry, monkeypatch):
+    skip_waits(monkeypatch)
+    usage = {"promptTokenCount": 100, "toolUsePromptTokenCount": 7, "cachedContentTokenCount": 40}
+    usage |= {"candidatesTokenCount": 20, "thoughtsTokenCount": 5}
+    answers = [
+        {"candidates": [{"finishReason": "SAFETY"}], "usageMetadata": {"promptTokenCount": 100}},
+        {"candidates": [{"content": {"role": "model", "parts": [{"text": " "}]}}]},
+        {"candidates": [{"content": {"role": "model", "parts": [{"text": "done"}]}}], "usageMetadata": usage},
+    ]
+    http = httpx.Client(transport=httpx.MockTransport(lambda _request: httpx.Response(200, json=answers.pop(0))))
+    gateway = llm.LLM(mode="live", cache_path="unused")
+    gateway._client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
+    with tracing.company_run("analyse", "S01"):
+        out, tin, tout, _ = gateway._retry(llm.FAST_MODEL, lambda m: gateway._turn_once(m, "system", "ask", []))
+    sentry_sdk.flush()
+    assert out["parts"] == [{"text": "done"}]
+    assert [s["status"] for s in sentry.spans if s["name"] == "parse ToolTurn"] == ["error", "error", "ok"]
+    last = [attrs(s) for s in sentry.spans if attrs(s).get("sentry.op") == "gen_ai.chat"][-1]
+    assert (tin, tout) == (107, 25) == (last["gen_ai.usage.input_tokens"], last["gen_ai.usage.output_tokens"])
 
 
 def test_skeptic_finding_is_checked_and_reaches_the_desk(run):
@@ -236,6 +285,11 @@ def test_sentry_gets_no_contact_visitor_or_machine_details(sentry):
         ("Ph. No. 080-1234 5678. +91 22 1234 5678 / 2234 5678", "[phone]. [phone]"),
         ("Tel: + 91 22 1234 5678 / Fax No. - 022-12345678", "[phone] / [phone]"),
         ("Telephone Number: 022 - 12345678, 022-1234 5678", "[phone]"),
+        ("Phone:\xa0022-6698 4321. Mob: 9876543210", "[phone]. [phone]"),
+        (json.dumps("Phone:\xa0022\u20136698 4321 or +91\xa098765\xa043210"), '"[phone] or [phone]"'),
+        (json.dumps("Mumbai\nTel: 022-6698 4321"), json.dumps("Mumbai\n[phone]")),  # a label after an escaped newline
+        (json.dumps("Mob:\n9876543210, +91 98765\n43210"), '"[phone], [phone]"'),
+        (json.dumps(json.dumps("Tel:\xa0022-6698 4321")), json.dumps(json.dumps("[phone]"))),
         ("Revenue +912345678 rupees, up 91 from 1234567890", None),
         ("Mobile revenue 12345 crore in 2025-26", None),
         (r"C:\Users\O'Connor\desk\x.py", r"~\desk\x.py"),

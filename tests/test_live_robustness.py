@@ -1,5 +1,7 @@
 import datetime as dt
 import logging
+import os
+import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -7,6 +9,7 @@ from threading import Event, Thread
 from types import SimpleNamespace
 from urllib.request import urlopen
 
+import httpx
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
@@ -367,7 +370,7 @@ def test_judge_patience_is_one_budget_for_the_whole_verdict(paced):
     paced.answer = answer
     start = paced.clock.now
     assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
-    assert paced.sent.count(llm.STRONG_MODEL) == 2  # at 0 s and 60 s; a third try would start after 90 s
+    assert paced.sent.count(llm.STRONG_MODEL) == 2  # at 0 s and 60 s
     assert paced.clock.now - start < 120
 
 
@@ -409,7 +412,63 @@ def test_judge_leaves_a_model_that_keeps_sending_broken_json(paced):
 
     paced.answer = answer
     assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
-    assert paced.sent == [llm.STRONG_MODEL] * 4 + ["gemini-3.5-flash-lite"]
+    assert paced.sent == [llm.STRONG_MODEL] * llm.STRONG_TRIES + ["gemini-3.5-flash-lite"]
+
+
+def test_overloaded_judge_model_rests_for_every_verdict(paced):
+    def answer(model):
+        if model == llm.STRONG_MODEL:
+            raise RuntimeError("503 UNAVAILABLE. This model is currently experiencing high demand.")
+
+    paced.answer = answer
+    start = paced.clock.now
+    for i in range(3):
+        assert paced.gateway.json("system", f"verdict {i}", Verdict, strong=True).ok
+    minutes = (paced.clock.now - start) / 60
+    assert paced.sent.count(llm.STRONG_MODEL) <= minutes + 1  # one call a minute, not one every 10 s per verdict
+
+
+def test_judge_model_gets_at_most_five_calls_a_minute(paced):
+    times = []
+    paced.answer = lambda model: times.append(paced.clock.now)
+    for _ in range(7):
+        paced.gateway._retry(llm.STRONG_MODEL, lambda m: paced.gateway._call_once(m, "s", "p", Verdict, 0.2))
+    assert paced.sent == [llm.STRONG_MODEL] * 7
+    assert min(b - a for a, b in zip(times, times[5:], strict=False)) >= 60
+
+
+def test_any_strong_model_has_lite_stand_ins(tmp_path):
+    code = "from desk import llm; print(llm.FALLBACKS[llm.STRONG_MODEL])"
+    env = {**os.environ, "DESK_STRONG_MODEL": "gemini-3.6-flash"}
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True).stdout
+    assert "gemini-3.5-flash-lite" in out
+
+
+@pytest.mark.parametrize(("message", "rest"), [("Expecting value: char 503", 0), ("503 UNAVAILABLE id=4295", 60)])
+def test_only_the_http_status_rests_the_judge_model(paced, message, rest):
+    def answer(model):
+        if len(paced.sent) == 1:
+            raise RuntimeError(message)
+
+    paced.answer = answer
+    start = paced.clock.now
+    assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
+    assert paced.sent == [llm.STRONG_MODEL] * 2
+    assert rest <= paced.clock.now - start <= rest + 15
+
+
+@pytest.mark.parametrize("error", [httpx.ReadTimeout("timed out"), RuntimeError("504 DEADLINE_EXCEEDED")])
+def test_call_that_hangs_is_not_sent_to_the_judge_model_again(paced, error):
+    def answer(model):
+        if model == llm.STRONG_MODEL:
+            paced.clock.now += llm.CALL_TIMEOUT
+            raise error
+
+    paced.answer = answer
+    start = paced.clock.now
+    assert paced.gateway.json("system", "verdict", Verdict, strong=True).ok
+    assert paced.sent == [llm.STRONG_MODEL, "gemini-3.5-flash-lite"]
+    assert paced.clock.now - start < llm.CALL_TIMEOUT + 5
 
 
 def test_client_is_built_before_the_slot_is_taken(paced, monkeypatch):
@@ -476,7 +535,8 @@ def test_threads_share_one_gemini_client(tmp_path, monkeypatch):
 
     made = []
 
-    def slow_client(api_key):
+    def slow_client(api_key, http_options):
+        assert http_options.timeout == 150_000  # a call without a limit hung for 270 s
         time.sleep(0.05)  # long enough for every thread to find no client yet
         made.append(api_key)
         return object()

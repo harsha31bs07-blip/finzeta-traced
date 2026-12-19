@@ -291,6 +291,7 @@ class Desk:
             res = CompanyResult(company, key, claims, fc, dropped_text=dropped, explanation_inputs=explanation_inputs)
         except Exception as e:
             sentry_sdk.capture_exception(e)
+            tracing.failed(e)
             error = f"{_failure_reason(e)} at {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}"
             res = CompanyResult(company, key, claims, fc, error=error)
         return self._store_result(company, res, revision, attempt, emit)
@@ -366,6 +367,7 @@ class Desk:
             }
             removed = dropped + dropped_head + dropped_risk
         except Exception as e:  # explanation is optional: fall back to the guardrail text
+            tracing.failed(e)
             explanation = {
                 "headline": f"{r.forecast.p_final:.0%} chance to beat the index",
                 "plain": "",

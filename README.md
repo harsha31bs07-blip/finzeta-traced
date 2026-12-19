@@ -71,7 +71,7 @@ python -m desk run --companies INFY ONGC --out runs/dev/outputs
 |---|---|---|
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
 | `invoke_agent <agent>` | `tracing.agent` | who worked, the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`) |
-| `chat <model>` | Sentry's Google GenAI integration | every attempt with its tokens, also the failed ones; `finzeta.attempt`, `finzeta.fallback` |
+| `chat <model>` | Sentry's Google GenAI integration | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback` |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
 | `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
@@ -81,8 +81,8 @@ numbers, local folders and the command line; web visitors are not traced.
 
 ### What the traces showed
 
-In Sentry's trace explorer, filter `span.op:gen_ai.chat gen_ai.agent.name:Judge span.status:ok` and group by
-`gen_ai.response.model`. The same 15 companies, three runs on the free tier (the strong model allows 20 calls a day):
+In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
+`finzeta.model_used`: one span per accepted verdict. The same 15 companies, three runs on the free tier (the strong model allows 20 calls a day):
 
 | | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 |
 |---|---|---|---|
@@ -93,7 +93,8 @@ In Sentry's trace explorer, filter `span.op:gen_ai.chat gen_ai.agent.name:Judge 
 - **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and used up its day. A Lite
   verdict is a successful span, so the swap only shows when the judge's answers are grouped by model. Now only the judge may use that model.
 - **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
-  disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers.
+  disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
+  run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.
 - **Not shown:** that the strong model judges better. There is no outcome data for that yet.
 
 ## The eight requirements, in code
@@ -302,8 +303,8 @@ and the other of the two); in the submitted run they supplied most research answ
 Since then the judge's model is reserved for the judge: its free quota is 20 calls a day, and the other agents' overflow used to spend it.
 Citation checks are deterministic code, not model calls. The project key is on the free tier, which allows about 15 calls a minute per Lite model, so
 `desk/llm.py` spreads calls evenly and moves a call to the other Lite model when the preferred one is busy, over quota or
-failing. The judge waits up to 90 s for a free slot on its own model before a Lite model may answer (a call already sent has no
-time limit), and a new run counts in its `run_meta.json` which model really answered each kind of request
+failing. The judge waits up to 90 s for a free slot on its own model before a Lite model may answer, calls it at most twice, and
+gives up on a call that stays silent for 150 s. A new run counts in its `run_meta.json` which model really answered each kind of request
 (`models.answered`; the saved Dec 9 run is older and has no such count). Google answers `gemini-3.5-flash` with `gemini-3.6-flash`, so that is the name in
 the counts. Every call is cached by content
 hash in `replay/llm_cache.jsonl.gz`, so re-runs only call for what changed, and `DESK_LLM=replay` answers from the cache

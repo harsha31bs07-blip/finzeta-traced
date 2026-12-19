@@ -21,6 +21,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, TypeVar
 
+import httpx
 from pydantic import BaseModel
 
 from . import tracing
@@ -43,11 +44,16 @@ STRONG_MODEL = os.environ.get("DESK_STRONG_MODEL", "gemini-3.5-flash")
 FALLBACKS = {
     "gemini-3.5-flash-lite": ["gemini-3.1-flash-lite"],
     "gemini-3.1-flash-lite": ["gemini-3.5-flash-lite"],
-    "gemini-3.5-flash": ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
 }
+FALLBACKS.setdefault(STRONG_MODEL, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+STRONG_RPM = float(os.environ.get("DESK_STRONG_RPM", "5"))  # the free tier refuses a sixth Flash call in a minute
 STRONG_PATIENCE = (
     90.0  # seconds one verdict, in total, waits for the judge's own model while a Lite model is free sooner
 )
+# Failed calls seem to count towards the 20 a day: on Dec 19 2026 it was used up after 2 answers and 21 failures.
+STRONG_TRIES = 2  # calls one verdict may make to the judge's model
+OVERLOAD_REST = 60.0  # seconds that model rests after an overload, for every verdict; a Lite model rests 10 s
+CALL_TIMEOUT = 150.0  # the slowest good answer took 140 s; without a limit, calls hung for 270 s
 MAX_WAIT = 600.0  # a longer wait means a spent daily quota, not pacing
 DAILY_PENALTY = 3600.0  # least time off for a model whose daily quota is spent, when the API gives no or a short hint
 # USD per 1M tokens (input, output). Override with DESK_PRICES='{"model": [in, out]}'.
@@ -95,10 +101,14 @@ class _Limiter:
 
     def __init__(self, rpm: float, state_path: Path | None = None):
         """Initialize the rate limiter and its optional persistent state."""
-        self.gap = 60.0 / rpm
+        self.rpm = rpm
         self.path = state_path
         self.lock = threading.Lock()
         self.state: dict = {}
+
+    def _gap(self, model: str) -> float:
+        """Seconds between two calls to the model."""
+        return 60.0 / (min(self.rpm, STRONG_RPM) if model == STRONG_MODEL else self.rpm)
 
     @contextmanager
     def _transaction(self):
@@ -142,7 +152,7 @@ class _Limiter:
             wait = slots[pick] - now
             if wait <= MAX_WAIT:  # the caller refuses a longer wait, so it must not take a slot
                 _, ready = self._model(state, pick, now)
-                state[pick] = (slots[pick] + self.gap, ready, now)
+                state[pick] = (slots[pick] + self._gap(pick), ready, now)
             return pick, wait
 
     def dispatch(self, model: str, limit: float = MAX_WAIT) -> None:
@@ -153,7 +163,7 @@ class _Limiter:
                 now = time.time()
                 reserved, ready = self._model(state, model, now)
                 if ready <= now:
-                    state[model] = (reserved, now + self.gap, now)
+                    state[model] = (reserved, now + self._gap(model), now)
                     return
             if ready > end:
                 raise QuotaExhaustedError(f"{model} is not free for {ready - now:.0f} s")
@@ -239,10 +249,12 @@ class LLM:
         with self.lock:
             if self._client is None:
                 from google import genai
+                from google.genai import types
 
                 if not self._api_key:
                     raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
-                self._client = genai.Client(api_key=self._api_key)
+                options = types.HttpOptions(timeout=int(CALL_TIMEOUT * 1000))
+                self._client = genai.Client(api_key=self._api_key, http_options=options)
             return self._client
 
     def json(self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2) -> T:
@@ -318,12 +330,13 @@ class LLM:
 
     def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int, str]]) -> tuple[dict, int, int, str]:
         """Send a request with retries and fallbacks, returning its output, token counts and the model that answered."""
-        models, last = [model, *FALLBACKS.get(model, [])], None
+        models, last, strong_tries = [model, *FALLBACKS.get(model, [])], None, 0
         deadline = time.monotonic() + STRONG_PATIENCE
         for number in range(1, 9):
-            if number == 5 and model == STRONG_MODEL:
-                models = models[1:] or models  # the last four tries are for the Lite models
-            patience = max(1.0, deadline - time.monotonic()) if models[0] == STRONG_MODEL else 1.0
+            left = deadline - time.monotonic()
+            if models[0] == STRONG_MODEL and (strong_tries == STRONG_TRIES or left <= 0):
+                models = models[1:] or models  # the other tries are for the Lite models
+            patience = max(1.0, left) if models[0] == STRONG_MODEL else 1.0
             m, wait = self.limiter.reserve(models, patience)
             if wait > MAX_WAIT:
                 raise QuotaExhaustedError(f"{m} is out of quota for {wait / 3600:.1f} h") from last
@@ -335,16 +348,18 @@ class LLM:
                     left = max(1.0, deadline - time.monotonic())
                     with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="dispatch"):
                         self.limiter.dispatch(m, left if m == STRONG_MODEL else MAX_WAIT)
+                    strong_tries += m == STRONG_MODEL
                     return send(m)
             except QuotaExhaustedError as e:  # a cooldown set by another thread or process: pick again
                 last = e
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
-                if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                status = msg[:3]  # an API error starts with its HTTP status; other errors can contain any number
+                if status == "429":
                     rest = _retry_after(msg) or 30.0
                     self.limiter.penalize(m, max(rest, DAILY_PENALTY) if "PerDay" in msg else rest)
-                elif "503" in msg or "UNAVAILABLE" in msg:
-                    self.limiter.penalize(m, 10.0)
+                elif status in ("503", "504") or isinstance(e, httpx.TransportError):
+                    self.limiter.penalize(m, OVERLOAD_REST if m == STRONG_MODEL else 10.0)
                 else:
                     time.sleep(1.0)
         raise last
@@ -380,9 +395,10 @@ class LLM:
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
         )
         r = self._generate(model, contents, cfg)
-        content = r.candidates[0].content if r.candidates else None
-        if content is None or not content.parts:
-            raise ValueError("the model returned an empty message")
+        with tracing.span("parse ToolTurn", "desk.parse"):
+            content = r.candidates[0].content if r.candidates else None
+            if not any(p.function_call or (p.text or "").strip() for p in (content and content.parts) or []):
+                raise ValueError("the model returned an empty message")
         return content.model_dump(mode="json", exclude_none=True), *_tokens(r), _served(r, model)
 
     def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
@@ -396,8 +412,10 @@ def _served(r: types.GenerateContentResponse, model: str) -> str:
 
 
 def _tokens(r: types.GenerateContentResponse) -> tuple[int, int]:
-    """Input and output tokens of a response; thinking tokens are billed as output."""
-    um = r.usage_metadata
-    if not um:
-        return 0, 0
-    return um.prompt_token_count or 0, (um.candidates_token_count or 0) + (getattr(um, "thoughts_token_count", 0) or 0)
+    """Input and output tokens of a response, counted as Sentry does: tool results are input, thinking is output."""
+
+    def count(*kinds: str) -> int:
+        """Add up the token counts that the response has."""
+        return sum(getattr(r.usage_metadata, f"{kind}_token_count", None) or 0 for kind in kinds)
+
+    return count("prompt", "tool_use_prompt"), count("candidates", "thoughts")
