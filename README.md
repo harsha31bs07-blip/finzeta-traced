@@ -82,19 +82,21 @@ numbers, local folders and the command line; web visitors are not traced.
 ### What the traces showed
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
-`finzeta.model_used`: one span per accepted verdict. The same 15 companies, three runs on the free tier (the strong model allows 20 calls a day):
+`finzeta.model_used`: one span per accepted verdict. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
 
-| | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 |
-|---|---|---|---|
-| Verdicts by the judge's own model | 3 of 15 | 15 of 15 | 2 of 15 |
-| Its answers spent by other agents | 15 | 0 | 0 |
-| Failed calls to it | 38 | 1 | 22 |
+| | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 | After, Dec 20 |
+|---|---|---|---|---|
+| Verdicts by the judge's own model | 3 of 15 | 15 of 15 | 2 of 15 | 13 of 15 |
+| Its answers spent by other agents | 15 | 0 | 0 | 0 |
+| Failed calls to it | 38 | 1 | 22 | 3 |
 
 - **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and used up its day. A Lite
   verdict is a successful span, so the swap only shows when the judge's answers are grouped by model. Now only the judge may use that model.
 - **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
   disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
   run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.
+- **Dec 20 is the first run with those limits.** Two calls got a 503 and one was dropped at 150 s; two verdicts went to a Lite
+  model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.
 - **Not shown:** that the strong model judges better. There is no outcome data for that yet.
 
 ## The eight requirements, in code
