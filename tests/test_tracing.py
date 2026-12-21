@@ -290,6 +290,10 @@ def test_sentry_gets_no_contact_visitor_or_machine_details(sentry):
         (json.dumps("Mumbai\nTel: 022-6698 4321"), json.dumps("Mumbai\n[phone]")),  # a label after an escaped newline
         (json.dumps("Mob:\n9876543210, +91 98765\n43210"), '"[phone], [phone]"'),
         (json.dumps(json.dumps("Tel:\xa0022-6698 4321")), json.dumps(json.dumps("[phone]"))),
+        ("EPABX: 1111 1111, 1111111", "[phone]"),
+        (json.dumps("Contact\njane@corp.example"), json.dumps("Contact\n[email]")),
+        (json.dumps("Contact\xa0jane@corp.example"), json.dumps("Contact\xa0[email]")),
+        (json.dumps(json.dumps("Contact\njane@corp.example")), json.dumps(json.dumps("Contact\n[email]"))),
         ("Revenue +912345678 rupees, up 91 from 1234567890", None),
         ("Mobile revenue 12345 crore in 2025-26", None),
         (r"C:\Users\O'Connor\desk\x.py", r"~\desk\x.py"),
@@ -299,6 +303,19 @@ def test_sentry_gets_no_contact_visitor_or_machine_details(sentry):
 )
 def test_cleaning_removes_contacts_and_folders_but_not_figures(text, sent):
     assert tracing._clean(text) == (sent or text)
+
+
+@pytest.mark.parametrize(("key", "used"), [("first-half\nsecond-half", None), (" good-key\n", "good-key")])
+def test_a_broken_api_key_is_never_quoted_in_an_error(sentry, monkeypatch, tmp_path, key, used):
+    monkeypatch.setenv("GEMINI_API_KEY", key)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    if used:
+        assert gateway.client()._api_client.api_key == used
+        return
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY has a space") as caught:
+        gateway.client()
+    assert "half" not in str(caught.value)
 
 
 def test_span_is_emptied_when_cleaning_fails(sentry, monkeypatch):

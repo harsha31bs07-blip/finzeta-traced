@@ -26,13 +26,14 @@ _ESCAPED = r"\\+(?:u(?:00a0|20[0-2][0-9a-f])|[nrt])"  # a special space or dash,
 _GAP = rf"(?:[ ()/\xa0\u2000-\u202f-]|{_ESCAPED})"
 _AFTER_LABEL = rf"(?:\W|{_ESCAPED}){{0,5}}"
 _PRIVATE = [
-    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[email]"),
+    # the JSON escape in front of an address stays, so that cleaned JSON is still JSON
+    (re.compile(r"(\\+(?:u[0-9a-fA-F]{4}|[nrtbf])|(?<!\\))[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), r"\1[email]"),
     (
         re.compile(
             rf"(?i)(?:\+ ?91(?:(?:{_GAP}|\s){{0,3}}\d){{10}}(?!\d)"  # an Indian number, or one with a phone label
             rf"|(?:\b|(?<=\\[nrt]))(?:tele(?:phone|fax)?|phone|ph|tel|fax|mob(?:ile)?|epabx)\b{_AFTER_LABEL}"
             rf"(?:(?:nos?|number)\b{_AFTER_LABEL})?"
-            rf"\d(?:\d|{_GAP}){{6,}}\d)(?: ?[,/] ?\d(?:\d|{_GAP}){{6,}}\d)*"
+            rf"\d(?:\d|{_GAP}){{6,}}\d)(?: ?[,/] ?\d(?:\d|{_GAP}){{5,}}\d)*"
         ),
         "[phone]",
     ),

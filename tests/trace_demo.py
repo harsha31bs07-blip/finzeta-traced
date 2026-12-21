@@ -16,6 +16,7 @@ from desk import tracing
 
 from . import test_tracing as fixture
 
+PARSE = "desk.parse"  # shown only when it failed: the model answered, but the desk could not use it
 SHOWN = ("desk.company", "desk.verify", "gen_ai.invoke_agent", "gen_ai.chat", "gen_ai.execute_tool")
 
 
@@ -33,7 +34,8 @@ def line(span: dict) -> str:
 def tree(spans: list[dict]) -> list[str]:
     """Indent the shown spans under their nearest shown parent, in the order they started."""
     by_id = {s["span_id"]: s for s in spans}
-    shown = {i for i, s in by_id.items() if fixture.attrs(s).get("sentry.op") in SHOWN}
+    ops = {i: fixture.attrs(s).get("sentry.op") for i, s in by_id.items()}
+    shown = {i for i, op in ops.items() if op in SHOWN or (op == PARSE and by_id[i]["status"] == "error")}
     out = []
     for s in sorted(spans, key=lambda s: s["start_timestamp"]):
         if s["span_id"] in shown:
@@ -42,6 +44,14 @@ def tree(spans: list[dict]) -> list[str]:
                 depth, up = depth + (up in shown), by_id[up].get("parent_span_id")
             out.append("  " * depth + line(s))
     return out
+
+
+def wasted(spans: list[dict], desk) -> str:
+    """Compare the tokens Sentry saw with the desk's own meter, which counts only the answers it could use."""
+    kinds = ("input_tokens", "output_tokens")
+    seen = sum(fixture.attrs(s).get(f"gen_ai.usage.{k}", 0) for s in spans for k in kinds if "chat" in s["name"])
+    used = sum(desk.llm.usage[k] for k in kinds)
+    return f"Tokens in the trace: {seen}. On the desk's own meter: {used}. Spent on an unusable answer: {seen - used}."
 
 
 def main(args: list[str]) -> None:
@@ -53,9 +63,12 @@ def main(args: list[str]) -> None:
     else:
         tracing.init(dsn="https://key@o1.ingest.sentry.io/1", transport=capture)
     with tempfile.TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
-        fixture.trace_one_company(Path(folder), patch)
+        desk = fixture.trace_one_company(Path(folder), patch)
     fixture.sentry_sdk.get_global_scope().set_client(None)
-    print("\n".join(tree(capture.spans)) or f'Sent to environment "trace-demo", run {tracing.RUN_ID}')
+    if capture.spans:
+        print("\n".join([*tree(capture.spans), "", wasted(capture.spans, desk)]))
+    else:
+        print(f'Sent to environment "trace-demo", run {tracing.RUN_ID}')
 
 
 if __name__ == "__main__":

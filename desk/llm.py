@@ -225,7 +225,7 @@ class LLM:
         self.usage = {"calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
         self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
-        self._api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+        self._api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
         quota = None
         if self.mode == "live" and fake is None and self._api_key:
             cache_root = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
@@ -253,6 +253,8 @@ class LLM:
 
                 if not self._api_key:
                     raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
+                if re.search(r"[^!-~]", self._api_key):  # the HTTP client would quote the whole key in its error
+                    raise RuntimeError("GEMINI_API_KEY has a space, line break or other odd character inside")
                 options = types.HttpOptions(timeout=int(CALL_TIMEOUT * 1000))
                 self._client = genai.Client(api_key=self._api_key, http_options=options)
             return self._client

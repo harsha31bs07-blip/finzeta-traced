@@ -47,21 +47,27 @@ feed (filings, results, calls, macro, news, social)
 ```bash
 pip install -r requirements-dev.txt
 python -m tests.trace_demo           # prints the trace of one made-up company
-python -m tests.trace_demo --send    # or sends it to the project in SENTRY_DSN, environment "trace-demo"
 ```
 
+With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`.
+
 The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
-network refuses the judge's model, and the trace shows a Lite model answering for it.
+network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
+`parse ViewOut` span fails, and the last line shows the tokens it cost, which the desk's own meter misses.
 
 ### Trace a real run
 
 ```bash
+(                                                    # a subshell: these settings must not reach a later replay
 export SENTRY_DSN=...  SENTRY_ENVIRONMENT=dev        # no DSN: nothing is sent
 export GEMINI_API_KEY=...
 export DESK_INVESTIGATE=1                            # the skeptic searches the filings with its own tool calls
 export DESK_CACHE=runs/dev/cache.jsonl.gz            # a fresh cache, so that every answer is a real model call
 python -m desk run --companies INFY ONGC --out runs/dev/outputs
+)
 ```
+
+In PowerShell, open a new window, set each one as `$env:SENTRY_DSN = "..."`, run the last command and close the window.
 
 `DESK_LLM=replay` is not a way to see model calls: saved answers give agent spans only, with no model, tool or token data.
 
@@ -82,7 +88,9 @@ numbers, local folders and the command line; web visitors are not traced.
 ### What the traces showed
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
-`finzeta.model_used`: one span per accepted verdict. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
+`finzeta.model_used`: one span per accepted verdict. The judge's model has two names there: the desk asks for
+`gemini-3.5-flash`, and Google answers with `gemini-3.6-flash`. The Dec 17 run recorded the first name, the later runs the second.
+Failed calls carry only the first: `span.op:gen_ai.chat gen_ai.request.model:gemini-3.5-flash span.status:error`. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
 
 | | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 | After, Dec 20 |
 |---|---|---|---|---|
@@ -193,16 +201,20 @@ the next 20 trading days). The numbers are honest, including the unflattering on
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q                                  # synthetic test market and UI checks, no API key
+DESK_LLM=replay python -m desk serve --data data     # web app on :7860, no key: answers come from replay/llm_cache.jsonl.gz
 
+# with a key; a refreshed snapshot no longer matches the replay (`git checkout data` brings it back)
 python -m desk fetch --out data                      # refresh the snapshot from the live sources (about 10 minutes)
 python -m desk fetch --out data --only news rbi      # or only some sources: universe prices nse rbi news
 export GEMINI_API_KEY=...                            # any Gemini API key
 python -m desk run --data data --out outputs         # batch: research, debate, forecasts, portfolio, outputs/
 python -m desk serve --data data                     # web app on :7860 with the live feed
-DESK_LLM=replay python -m desk serve --data data     # no key: answers come from replay/llm_cache.jsonl.gz
 DESK_OFFLINE=1 python -m desk serve --data data      # host blocks the exchanges: verify against the stored record only
 export GNANI_API_KEY=...                             # optional: Gnani voices for Listen and the Speak it button
 ```
+
+The tests run on Python 3.13, the Docker image on 3.12. In PowerShell, write `$env:DESK_LLM = "replay"; python -m desk serve --data data`; the setting
+lasts until the window closes or `Remove-Item Env:DESK_LLM`.
 
 In the web app, **Add to the feed, re-run live** accepts any item (news, social post, filing, results, call, RBI
 release). Presets fill in a rate hike, a rate cut, the real Dec 4 RBI hike, a fraud claim and a poisoned document. The desk screens the item

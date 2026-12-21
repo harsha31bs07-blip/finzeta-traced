@@ -6,6 +6,7 @@ from threading import Event
 from urllib.parse import quote
 
 import pytest
+from fastapi.datastructures import State
 from fastapi.testclient import TestClient
 
 from desk import app as webapp
@@ -39,7 +40,7 @@ def test_state_and_company(client):
 def test_empty_trigger_and_objection_get_a_computed_fallback(monkeypatch):
     outputs = Path(__file__).resolve().parents[1] / "outputs"
     monkeypatch.setattr(webapp, "DESK", None)
-    monkeypatch.setattr(webapp.app.state, "saved", webapp._read_saved(outputs, None))
+    monkeypatch.setattr(webapp.app, "state", State({"saved": webapp._read_saved(outputs, None), "refreshing": False}))
     saved = TestClient(webapp.app)
     stored = {
         row["forecast"]["company"]: row["forecast"]
@@ -66,7 +67,7 @@ def test_empty_trigger_and_objection_get_a_computed_fallback(monkeypatch):
 def test_computed_trigger_reports_uncorroborated_news_cap(monkeypatch):
     outputs = Path(__file__).resolve().parents[1] / "outputs"
     monkeypatch.setattr(webapp, "DESK", None)
-    monkeypatch.setattr(webapp.app.state, "saved", webapp._read_saved(outputs, None))
+    monkeypatch.setattr(webapp.app, "state", State({"saved": webapp._read_saved(outputs, None), "refreshing": False}))
     f = TestClient(webapp.app).get("/api/company/BAJAJ-AUTO").json()["forecast"]
 
     assert (f["p_base"], f["p_final"], f["adjustment_cap"]) == (0.5208, 0.4834, 0.15)
@@ -189,6 +190,6 @@ def test_job_store_prunes_oldest_finished_jobs(job_desk, monkeypatch):
 def test_company_says_when_computed_values_are_still_pending(monkeypatch):
     outputs = Path(__file__).resolve().parents[1] / "outputs"
     monkeypatch.setattr(webapp, "DESK", None)
-    monkeypatch.setattr(webapp.app.state, "saved", webapp._read_saved(outputs, None))
+    monkeypatch.setattr(webapp.app, "state", State({"saved": webapp._read_saved(outputs, None), "refreshing": False}))
     body = TestClient(webapp.app).get("/api/company/ADANIENT").json()
     assert body["metrics"] == [] and body["metrics_pending"] is True
