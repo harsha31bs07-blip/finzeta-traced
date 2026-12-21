@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const pct = (x) => `${Math.round(x * 100)}%`;
+const share = (x) => (x > 0 && x < 0.01 ? `${(x * 100).toFixed(2)}%` : pct(x)); // a tiny holding is not 0%
 // Signed change in percentage points, e.g. "+3.2 points".
 const points = (d) => `${d > 0 ? "+" : ""}${(d * 100).toFixed(1)} points`;
 // How far a log-odds cap can move a probability p, in points.
@@ -106,7 +107,7 @@ async function load() {
   const moved = STATE.forecasts.filter((f) => f.adj).length;
   $("#meta").innerHTML = [`Data to <b>${esc(STATE.as_of)}</b>`, `<b>${STATE.forecasts.length}</b> NSE stocks`,
     `<b>${moved}</b> forecasts moved by the agents`, `<b>${STATE.blocked.length}</b> items refused`,
-    `<b>${STATE.usage.calls}</b> model calls, ${STATE.usage.cache_hits} cached, $${STATE.usage.usd.toFixed(3)}`]
+    `${STATE.usage_saved ? "Saved batch run: " : ""}<b>${STATE.usage.calls}</b> model calls, ${STATE.usage.cache_hits} cached, $${STATE.usage.usd.toFixed(3)}`]
     .map((x) => `<span>${x}</span>`).join("");
   $("#target").textContent = `Event: ${STATE.target}`;
   tally($('[data-tally="companies"]'), STATE.forecasts.length);
@@ -155,7 +156,7 @@ function forecastRow(f) {
       <td class="hide-sm col-sector">${esc(f.sector)}</td>
       <td><span class="prob">${bar(f.p)} <b>${pct(f.p)}</b></span></td>
       <td>${f.adj ? `<span data-adjustment class="pill ${f.adj > 0 ? "ok" : "bad"}"><span aria-hidden="true">${f.adj > 0 ? "▲" : "▼"}</span><span class="sr-only">agents ${f.adj > 0 ? "raised" : "lowered"} by</span> ${move.replace("-", "−")} pts</span>${f.adjustment_reason ? `<span class="why-moved hide-sm">${esc(f.adjustment_reason)}</span>` : ""}` : `<span class="pill" title="The desk kept the statistical estimate">model only</span>`}</td>
-      <td class="num">${f.weight ? pct(f.weight) : "<span class='sub'>not held</span>"}</td></tr>`;
+      <td class="num">${f.weight ? share(f.weight) : "<span class='sub'>not held</span>"}</td></tr>`;
 }
 
 // The reader's view of the forecasts table: search, sector, filters and sort. The default is the grouped view.
@@ -194,7 +195,7 @@ function renderForecasts() {
   if (isDefaultView()) table.insertAdjacentHTML("beforeend", `<tbody>${changed.map(forecastRow).join("")}</tbody>` + (kept.length ? `
     <tbody><tr class="group"><td colspan="5"><button type="button" data-kept-toggle aria-expanded="${open}" aria-controls="kept-rows">
       ${kept.length} forecasts kept at the statistical estimate</button>
-      <span class="sub">${changed.length ? "The agents had no verified evidence strong enough to move these." : ""}</span></td></tr></tbody>
+      <span class="sub">${changed.length ? "The judge kept the statistical estimate for these." : ""}</span></td></tr></tbody>
     <tbody id="kept-rows"${open ? "" : " hidden"}>${kept.map(forecastRow).join("")}</tbody>` : ""));
   const toggle = table.querySelector("[data-kept-toggle]");
   if (toggle) toggle.onclick = () => {
@@ -213,7 +214,7 @@ function renderForecasts() {
   };
   $("#forecast-plain").textContent = changed.length
     ? `The agents changed ${changed.length} of ${rows.length} forecasts; the rest keep the statistical estimate.`
-    : `All ${rows.length} forecasts keep the statistical estimate: the agents found no verified evidence strong enough to move one.`;
+    : `All ${rows.length} forecasts keep the statistical estimate: the judge moved none.`;
   $("#forecast-note").textContent = forecastNote(rows.filter((f) => f.adj));
   $("#forecasts").closest("section").setAttribute("aria-busy", "false");
   const moved = new Map(changed.map((f) => [f.company, f]));
@@ -534,7 +535,7 @@ function scorecardHtml(d, c) {
       f.p_final === f.p_base ? "Unchanged" : points(f.p_final - f.p_base), `The price model said ${pct(f.p_base)}; the desk says ${pct(f.p_final)}.`)}
     ${tile(evidence[0], "Evidence strength", evidence[1], evidence[2])}
     ${tile(lean, "Agents' debate", `${stances.up} up · ${stances.down} down · ${stances.neutral} neutral`, "Three AI analysts argued over the cited evidence.")}
-    ${tile(row?.weight ? "ok" : "", "Paper portfolio", row?.weight ? `${pct(row.weight)} held` : "Not held",
+    ${tile(row?.weight ? "ok" : "", "Paper portfolio", row?.weight ? `${share(row.weight)} held` : "Not held",
       row?.weight ? "Its share of the pretend portfolio." : "The book holds a stock only above 52%.")}
   </ul>`;
 }
@@ -761,7 +762,7 @@ function renderPortfolio() {
   $("#portfolio").innerHTML = `<div class="split"><div>
     <p><span class="pill ${p.checks.ok ? "ok" : "bad"}">${p.checks.ok ? "all limits met" : "limit breached"}</span> cash ${pct(p.cash)}</p>
     ${p.brake ? `<p class="sub">Drawdown brake · ${(p.brake.drawdown * 100).toFixed(2)}% drawdown · ${pct(p.brake.exposure_scale)} exposure scale${p.backtest?.period_end ? ` · as of the ${esc(p.backtest.period_end)} backtest close, carried forward` : ""}</p>` : ""}
-    <table class="table"><caption class="sr-only">Paper positions</caption><thead><tr><th scope="col">Company</th><th scope="col" class="hide-sm">Sector</th><th scope="col">Weight</th><th scope="col">Chance</th></tr></thead><tbody>${p.positions.map((x) => `<tr><td>${esc(x.company)}</td><td class="hide-sm">${esc(x.sector)}</td><td class="num">${pct(x.weight)}</td><td class="num">${pct(x.p_final)}</td></tr>`).join("")}</tbody></table>
+    <table class="table"><caption class="sr-only">Paper positions</caption><thead><tr><th scope="col">Company</th><th scope="col" class="hide-sm">Sector</th><th scope="col">Weight</th><th scope="col">Chance</th></tr></thead><tbody>${p.positions.map((x) => `<tr><td>${esc(x.company)}</td><td class="hide-sm">${esc(x.sector)}</td><td class="num">${share(x.weight)}</td><td class="num">${(x.p_final * 100).toFixed(2)}%</td></tr>`).join("")}</tbody></table>
     </div><div>
     <h3>Stress tests</h3>
     <table class="table"><caption class="sr-only">Stress tests on the paper book</caption><thead><tr><th scope="col">Scenario</th><th scope="col">Book</th><th scope="col">Basis</th></tr></thead><tbody>
@@ -879,7 +880,7 @@ function renderScenario(s, status, v = {}) {
     ${s.events < 3 ? `<p>Based on ${esc(s.events)} past RBI ${esc(s.direction)}${s.events === 1 ? "" : "s"}: too few to separate a rate effect from company news in that week.</p>` : ""}
     <div class="table-scroll" role="region" aria-labelledby="h-scenario" tabindex="0">
       <table class="table">
-        <caption>Biggest company moves for the rate ${esc(s.direction)}${s.bp == null ? "" : ` (${esc(s.bp)} bp submitted, estimate uses direction only)`}. Why: how the sector moved against NIFTY 50 in the 5 sessions after the ${eventCount}.</caption>
+        <caption>Biggest company moves for the rate ${esc(s.direction)}${s.bp == null ? "" : ` (${esc(s.bp)} bp submitted, estimate uses direction only)`}. Why: how the sector moved against NIFTY 50 over 5 sessions, starting on the day of the ${eventCount}.</caption>
         <thead><tr><th scope="col">Company</th><th scope="col">Chance (change)</th><th scope="col">Weight</th><th scope="col">Why</th></tr></thead>
         <tbody>${s.companies.slice(0, 8).map((c) => `<tr><th scope="row">${esc(c.company)}</th><td class="num">${percent(c.before)} → ${percent(c.after)} <span class="sub">(${signed(c.after - c.before)} pp)</span></td><td class="num">${percent(c.weight_before)} → ${percent(c.weight_after)}</td><td>${why(c)}</td></tr>`).join("") || '<tr><td colspan="4">No company probability or weight moves.</td></tr>'}</tbody>
       </table>

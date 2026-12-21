@@ -187,6 +187,14 @@ def test_job_store_prunes_oldest_finished_jobs(job_desk, monkeypatch):
     assert client.get(f"/api/jobs/{response.json()['job']}").status_code == 200
 
 
+def test_saved_run_is_labelled_until_the_desk_has_loaded(client, monkeypatch):
+    assert "usage_saved" not in client.get("/api/state").json()
+    outputs = Path(__file__).resolve().parents[1] / "outputs"
+    monkeypatch.setattr(webapp, "DESK", None)
+    monkeypatch.setattr(webapp.app, "state", State({"saved": webapp._read_saved(outputs, None), "refreshing": False}))
+    assert TestClient(webapp.app).get("/api/state").json()["usage_saved"] is True
+
+
 def test_company_says_when_computed_values_are_still_pending(monkeypatch):
     outputs = Path(__file__).resolve().parents[1] / "outputs"
     monkeypatch.setattr(webapp, "DESK", None)

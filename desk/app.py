@@ -347,6 +347,7 @@ def _read_saved(path: Path, companies: list[str] | None) -> tuple[dict, dict[str
         ],
         "feed_log": [],
         "usage": meta["llm_usage"],
+        "usage_saved": True,  # the batch run's numbers, shown until the desk has loaded
         "companies": names,
         "names": {},
         "logos": LOGOS,

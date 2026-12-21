@@ -168,14 +168,14 @@ weaker support (a low-materiality claim or single-publisher news), none without 
   clearly labelled **scenario, not applied**: the eight largest per-company probability changes (with their weights) if
   it were true, estimated from the sector reactions to past RBI decisions in the same direction (shrunk toward no change by
   n/(n+3) for n past decisions and capped at 10 points), and the portfolio's rate stress before and after. No model
-  is called and the official book does not move. A decision that matches the RBI record updates the exposed names
-  and explains why.
+  is called and the official book does not move. A decision already in the stored RBI record is shown as already
+  reflected and changes nothing; a new official release updates the exposed names and explains why.
 - **Coordinated hype:** near-identical posts across accounts, or pump language, are excluded. The same post from
   three different accounts counts as three posts (a coordinated push), not as one post and two duplicates.
 - **Market Shock drills are tests:** `tests/test_desk.py` and `tests/test_live.py` add a fake fraud claim, a poisoned
-  filing, a typed "official filing" alleging fraud, an unbacked rate hike and a hike that matches the RBI record
+  filing, a typed "official filing" alleging fraud, an unbacked rate hike, a hike already on record and a new official hike
   through the same entry point judges use. The fake claims and the poisoned document change nothing but the audit log;
-  the matching hike updates and explains. Adding the same item twice changes nothing.
+  the hike on record is recognised, and the new one updates and explains. Adding the same item twice changes nothing.
 
 ## Results on live data (batch run, Dec 9 2026)
 
