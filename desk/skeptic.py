@@ -215,13 +215,14 @@ def investigate(llm: LLM, company: str, claims: list[Claim], tools: Toolbox) -> 
                 check_claim(c, tools.store, tools.screening, tools.metrics)
                 for c in to_claims(company, out.claims[:MAX_FINDINGS], first=FIRST_ID)
             ]
-        cited = {x.passage_id for c in found if c.verified for x in c.citations}
         tracing.note(
             tool_calls=len(tools.log),
             tool_calls_empty=sum(x["result"].get("count") == 0 for x in tools.log),
             findings=len(found),
             findings_verified=sum(c.verified for c in found),
-            findings_from_unread=len(cited - tools.read),
+            findings_from_unread=sum(
+                c.verified and any(x.passage_id not in tools.read for x in c.citations) for c in found
+            ),
         )
     return found
 

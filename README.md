@@ -6,14 +6,11 @@ answers its model gave, and the daily quota was gone after five minutes. With th
 reserved, the judge's own model gave 15, 2 and 13 of 15 verdicts on three later days; on the day of the 2, Google was overloaded.
 [See a trace without a key](#see-a-trace-without-any-key).
 
-FinZeta is a multi-agent research desk for first-time investors
-that **checks its sources, tests its forecasts and screens for manipulation**. It researches companies, makes analysts with different views argue,
-commits to calibrated probabilities, cites every verified claim to its source passage or price metric, refuses manipulation, and builds a
-risk-managed **paper** portfolio, then explains it in plain language.
+FinZeta researches Indian companies, lets agents with different views argue over verified claims, and builds a risk-managed
+**paper** portfolio for first-time investors.
 
 > **Research and education only, not investment advice.** Paper trades only. No returns are promised. A
-> probability is not a promise. FinZeta works from live Indian market data and cites the source of every fact
-> (see [Data sources](#data-sources)).
+> probability is not a promise. See [Data sources](#data-sources).
 
 ## How it works
 
@@ -32,7 +29,7 @@ feed (filings, results, calls, macro, news, social)
   ├─ 5. Debate ──────── Fundamentals analyst · Forensic skeptic · Macro & momentum strategist, then cross-challenges
   ├─ 6. Judge ───────── may move the model's probability only a bounded step, only on verified evidence
   ├─ 7. Portfolio ───── long-only paper book with name/sector/cash limits, drawdown brake, stress tests (portfolio.py)
-  └─ 8. Explain ─────── plain language; every fact in the text must trace to a verified claim (agents.faithful_text)
+  └─ 8. Explain ─────── plain language; claim ids and figures are checked (agents.faithful_text)
 ```
 
 ## Sentry Agent Tracing
@@ -72,7 +69,7 @@ no model calls and no token data.
 | Span | From | What it answers |
 |---|---|---|
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
-| `invoke_agent <agent>` | `tracing.agent` | who worked, the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`) |
+| `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`) |
 | `chat <model>` | Sentry's Google GenAI integration | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback` |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
@@ -88,9 +85,12 @@ In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.nam
 `finzeta.cache_hit:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag.
 
 Google serves the judge's model under two
-names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count both as the judge's own model. For its failed calls, filter
+names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count both as the judge's own model.
+Before the fix, `finzeta.model_used` held the name we asked for; it now holds the name Google returns.
+
+For the failed calls to the judge's model, filter
 `span.op:gen_ai.chat span.status:error gen_ai.request.model:[gemini-3.5-flash,gemini-3.6-flash]`; with `span.status:ok`, grouped by
-`gen_ai.agent.name`, the same filter shows who spent the quota.
+`gen_ai.agent.name`, the same filter shows which agents got its answers.
 
 The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
 
@@ -100,10 +100,11 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
 | Its answers spent by other agents | 15 | 0 | 0 | 0 |
 | Failed calls to it | 38 | 1 | 22 | 3 |
 
-- **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and used up its day. A Lite
+- **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and took 15 of its 18 answers on Dec 17. A Lite
   verdict is a successful span, so the swap is easy to miss until the judge's answers are grouped by model. Now only the judge may use that model.
 - **A second bug hid in the failed calls.** 30 of the 38 were refusals because the day's quota was spent. Our retry code read
-  only waits given in seconds, so "retry in 23h5m33.9s" became a 30-second pause and another try. It now stops until the quota resets.
+  only waits given in seconds, so "retry in 23h5m33.9s" became a 30-second pause and another try. It now waits as long as Google says, and at least
+  an hour once the daily quota is spent.
 - **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
   disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
   run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.

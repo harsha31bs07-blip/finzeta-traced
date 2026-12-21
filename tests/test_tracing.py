@@ -16,7 +16,7 @@ from sentry_sdk.transport import Transport
 from desk import agents, llm, skeptic, tracing
 from desk import app as webapp
 from desk.pipeline import Desk
-from desk.schemas import Claim, DocStatus, Document, Kind
+from desk.schemas import Citation, Claim, DocStatus, Document, Kind
 
 from . import trace_demo
 from .synthetic import fake_llm, market
@@ -251,6 +251,32 @@ def test_skeptic_stops_at_the_tool_limit(tmp_path):
     skeptic.investigate(d.llm, "S01", [], tools)
     assert len(tools.log) == skeptic.MAX_TOOL_CALLS
     assert len(asked) == 2
+
+
+def test_findings_from_unread_passages_are_counted_once_each(sentry, monkeypatch):
+    class OneSearch(llm.LLM):
+        def turn(self, model, system, contents, tools):
+            call = {"function_call": {"id": "x", "name": "find_passage", "args": {"query": "net profit"}}}
+            return {"role": "model", "parts": [call] * skeptic.MAX_TOOL_CALLS}, model
+
+    def finding(*passages, verified=True):
+        cites = [Citation(doc_id=p.split("#")[0], passage_id=p, quote="q") for p in passages]
+        return Claim(company="S01", text="A finding.", citations=cites, verified=verified)
+
+    found = [
+        finding("A#p1", "B#p1", "D#p1"),
+        finding("A#p1", "READ#p1"),
+        finding("READ#p1"),
+        finding("C#p1", verified=False),
+    ]
+    monkeypatch.setattr(skeptic, "to_claims", lambda *a, **k: found)
+    monkeypatch.setattr(skeptic, "check_claim", lambda c, *a: c)
+    d = Desk(market(), OneSearch(fake=fake_llm), workers=1)
+    with tracing.company_run("analyse", "S01"):
+        skeptic.investigate(d.llm, "S01", [], skeptic.Toolbox("S01", d.store, d.screening, {}, {"READ#p1"}))
+    sentry_sdk.flush()
+    agent = next(attrs(s) for s in sentry.spans if attrs(s).get("sentry.op") == "gen_ai.invoke_agent")
+    assert (agent["finzeta.findings_verified"], agent["finzeta.findings_from_unread"]) == (3, 2)
 
 
 def test_tools_stay_inside_the_company_and_the_screened_documents():
