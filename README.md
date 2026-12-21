@@ -4,7 +4,7 @@
 those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
 answers its model gave, and the daily quota was gone after five minutes. With that quota
 reserved, the judge's own model gave 15, 2 and 13 of 15 verdicts on three later days; on the day of the 2, Google was overloaded.
-[See a trace without a key](#see-a-trace-without-any-key).
+[Repeat the finding](#repeat-the-finding-without-a-key) or [see a whole trace](#see-a-trace-without-any-key), both without a key.
 
 FinZeta researches Indian companies, lets agents with different views argue over verified claims, and builds a risk-managed
 **paper** portfolio for first-time investors.
@@ -41,11 +41,40 @@ pip install -r requirements-dev.txt
 python -m tests.trace_demo           # prints the trace of one made-up company
 ```
 
-With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`.
+With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`. The two
+refused calls also arrive there as errors, so expect an issue.
 
 The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
 network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
 `parse ViewOut` span fails, and the last line shows the tokens it cost, which the desk's own meter misses.
+
+### Repeat the finding without a key
+
+```bash
+python -m tests.quota_demo           # 15 made-up companies, analysed twice; about 20 seconds
+```
+
+```
+The judge's own model is                  shared  reserved
+Verdicts                                      15        15
+  with a green span                           15        15
+  given by the judge's own model               5        15
+Its answers that went to other agents         10         0
+Failed calls to it                             7         0
+```
+
+Both runs use today's code; only the fallback table differs. The first run gets the table the desk had before the fix, so an
+agent whose own model is busy may use the judge's. The fake network keeps the free tier's limits for that model: 20 calls a
+day, 5 a minute. As in the live runs, four workers share the models, and a call takes the average time of the Dec 17 run:
+3 s for a Lite model, 42 s for the judge's.
+
+This is a simulation, so its counts are not those of the [real runs](#what-the-traces-showed). When we varied the workers (2 to 8)
+and the call times, the judge got its own model for 1 to 9 of the 15 verdicts in the first run, and for all 15 in the second.
+
+The counts come from the spans, with the filters of [What the traces showed](#what-the-traces-showed). With `SENTRY_DSN` set,
+`--send` sends both runs to that project instead, as the environments `demo-shared` and `demo-reserved`, where the same filters
+work; only the durations mean nothing there, because the clock jumps. `tests/test_quota_demo.py` repeats this in CI: it fails when
+another agent can spend the judge's quota again, or when the trace no longer says who answered.
 
 ### Trace a real run
 
@@ -230,7 +259,7 @@ DESK_OFFLINE=1 python -m desk serve --data data      # host blocks the exchanges
 export GNANI_API_KEY=...                             # optional: Gnani voices for Listen and the Speak it button
 ```
 
-The tests run on Python 3.13, the Docker image on 3.12. In PowerShell, write `$env:DESK_LLM = "replay"; python -m desk serve --data data`; the setting
+The tests run on Python 3.12 and 3.13; the Docker image uses 3.12. In PowerShell, write `$env:DESK_LLM = "replay"; python -m desk serve --data data`; the setting
 lasts until the window closes or `Remove-Item Env:DESK_LLM`.
 
 In the web app, **Add to the feed, re-run live** accepts any item (news, social post, filing, results, call, RBI

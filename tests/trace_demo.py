@@ -68,7 +68,7 @@ def main(args: list[str]) -> None:
     if capture.spans:
         print("\n".join([*tree(capture.spans), "", wasted(capture.spans, desk)]))
     else:
-        print(f'Sent to environment "trace-demo", run {tracing.RUN_ID}')
+        print(f'Sent to environment "trace-demo": gen_ai.conversation.id:{tracing.RUN_ID}-S01')
 
 
 if __name__ == "__main__":

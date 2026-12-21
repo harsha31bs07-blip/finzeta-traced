@@ -26,12 +26,12 @@ SECTORS = {
 }
 
 
-def market(days: int = 420, seed: int = 7) -> Market:
+def market(days: int = 420, seed: int = 7, sectors: dict[str, str] = SECTORS) -> Market:
     rng = np.random.default_rng(seed)
     dates = pd.bdate_range("2030-01-01", periods=days)
     mkt = rng.normal(0.0003, 0.01, days)
     rows = []
-    for i, (c, _sec) in enumerate(SECTORS.items()):
+    for i, (c, _sec) in enumerate(sectors.items()):
         r = mkt * (0.8 + 0.1 * i % 3) + rng.normal(0.0002 * (i - 4), 0.015, days)
         close = 100 * np.cumprod(1 + r)
         vol = rng.integers(1e5, 5e5, days)
@@ -40,7 +40,7 @@ def market(days: int = 420, seed: int = 7) -> Market:
             for d, p, v in zip(dates, close, vol, strict=True)
         ]
     prices = pd.DataFrame(rows)
-    companies = pd.DataFrame({"company": list(SECTORS), "sector": list(SECTORS.values())})
+    companies = pd.DataFrame({"company": list(sectors), "sector": list(sectors.values())})
     last = dates[-1].date()
     docs = [
         Document(

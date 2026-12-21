@@ -220,6 +220,8 @@ def test_english_forecast_text_uses_recorded_reasons_and_trading_days():
     assert "6 moves recorded “Decisive news lacks independent corroboration”" in note
     assert "smaller adjustment cap" in note and "only verified" not in note
     assert 'title="The desk kept the statistical estimate"' in JS
+    capped = [f for f in rows if not f["adjustment"] and f["adjustment_cap"] == 0]
+    assert capped and "or its evidence did not allow one" in JS  # not always the judge's own choice
     assert 'badge.title = moved.get(badge.closest("tr").dataset.c)?.adjustment_reason' in JS
     assert "/api/company/${encodeURIComponent(row.company)}" not in JS  # no per-row fetch on load
     assert '"adjustment_reason": getattr(f, "adjustment_reason", "")' in (STATIC.parent / "app.py").read_text(

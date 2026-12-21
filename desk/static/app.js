@@ -195,7 +195,7 @@ function renderForecasts() {
   if (isDefaultView()) table.insertAdjacentHTML("beforeend", `<tbody>${changed.map(forecastRow).join("")}</tbody>` + (kept.length ? `
     <tbody><tr class="group"><td colspan="5"><button type="button" data-kept-toggle aria-expanded="${open}" aria-controls="kept-rows">
       ${kept.length} forecasts kept at the statistical estimate</button>
-      <span class="sub">${changed.length ? "The judge kept the statistical estimate for these." : ""}</span></td></tr></tbody>
+      <span class="sub">${changed.length ? "For these the judge asked for no change, or its evidence did not allow one." : ""}</span></td></tr></tbody>
     <tbody id="kept-rows"${open ? "" : " hidden"}>${kept.map(forecastRow).join("")}</tbody>` : ""));
   const toggle = table.querySelector("[data-kept-toggle]");
   if (toggle) toggle.onclick = () => {
@@ -214,7 +214,7 @@ function renderForecasts() {
   };
   $("#forecast-plain").textContent = changed.length
     ? `The agents changed ${changed.length} of ${rows.length} forecasts; the rest keep the statistical estimate.`
-    : `All ${rows.length} forecasts keep the statistical estimate: the judge moved none.`;
+    : `All ${rows.length} forecasts keep the statistical estimate.`;
   $("#forecast-note").textContent = forecastNote(rows.filter((f) => f.adj));
   $("#forecasts").closest("section").setAttribute("aria-busy", "false");
   const moved = new Map(changed.map((f) => [f.company, f]));

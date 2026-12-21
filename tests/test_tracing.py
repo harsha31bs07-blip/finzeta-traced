@@ -68,30 +68,34 @@ def reply(parts, model):
     )
 
 
+def refuse(message):
+    return httpx.Response(429, json={"error": {"code": 429, "message": message, "status": "RESOURCE_EXHAUSTED"}})
+
+
 class Gemini:
     """Answers like the API: the strong model is over quota and the first view is cut off mid-JSON."""
 
     def __init__(self):
-        self.turns, self.broken = 0, False
+        self.broken = False
 
     def __call__(self, request):
         model = request.url.path.split("/")[-1].split(":")[0]
-        body = json.loads(request.content)
         if model == llm.STRONG_MODEL:
-            return httpx.Response(
-                429, json={"error": {"code": 429, "message": "quota", "status": "RESOURCE_EXHAUSTED"}}
-            )
+            return refuse("quota")
+        return self.answer(json.loads(request.content), model)
+
+    def answer(self, body, model):
         if "tools" in body:
-            self.turns += 1
+            turn = (len(body["contents"]) + 1) // 2  # each turn adds the model's message and our tool results
             calls = {
                 1: [("find_passage", {"query": "auditor resigned"}), ("find_passage", {"query": "zebra"})],
                 2: [("find_passage", {"query": "zebra"}), ("get_metric", {"name": "nope"})],
                 3: [("verify_quote", {"passage_id": "S01-F9#p1", "quote": QUOTE, "finding": f"{QUOTE}."})],
-            }.get(self.turns)
+            }.get(turn)
             if calls is None:
                 return reply([{"text": "done"}], model)
             return reply(
-                [{"functionCall": {"id": f"{self.turns}{i}", "name": n, "args": a}} for i, (n, a) in enumerate(calls)],
+                [{"functionCall": {"id": f"{turn}{i}", "name": n, "args": a}} for i, (n, a) in enumerate(calls)],
                 model,
             )
         prompt = body["contents"][0]["parts"][0]["text"]
