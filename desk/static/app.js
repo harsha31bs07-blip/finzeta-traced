@@ -177,6 +177,12 @@ function viewRows(all) {
     });
 }
 
+// What the unchanged group may say about itself: a forecast whose analysis failed has no judge decision behind it.
+function keptNote(changed, kept) {
+  if (!changed.length || kept.some((f) => f.error)) return "";
+  return "For these the judge asked for no change, or its evidence did not allow one.";
+}
+
 function renderForecasts() {
   const rows = [...STATE.forecasts].sort((a, b) => b.p - a.p);
   const changed = rows.filter((f) => f.adj), kept = rows.filter((f) => !f.adj);
@@ -195,7 +201,7 @@ function renderForecasts() {
   if (isDefaultView()) table.insertAdjacentHTML("beforeend", `<tbody>${changed.map(forecastRow).join("")}</tbody>` + (kept.length ? `
     <tbody><tr class="group"><td colspan="5"><button type="button" data-kept-toggle aria-expanded="${open}" aria-controls="kept-rows">
       ${kept.length} forecasts kept at the statistical estimate</button>
-      <span class="sub">${changed.length ? "For these the judge asked for no change, or its evidence did not allow one." : ""}</span></td></tr></tbody>
+      <span class="sub">${keptNote(changed, kept)}</span></td></tr></tbody>
     <tbody id="kept-rows"${open ? "" : " hidden"}>${kept.map(forecastRow).join("")}</tbody>` : ""));
   const toggle = table.querySelector("[data-kept-toggle]");
   if (toggle) toggle.onclick = () => {

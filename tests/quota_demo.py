@@ -1,12 +1,17 @@
 """Repeat the finding with no key: who answers the judge when the other agents may use its model?
 
     python -m tests.quota_demo           print both runs, counted from their spans
-    python -m tests.quota_demo --send    send both to the project in SENTRY_DSN, as two environments
+    python -m tests.quota_demo --send    send both to the project in SENTRY_DSN, as two environments: use a scratch
+                                         project, because the token counts are made up and every refused call
+                                         arrives as an error event
 
 The desk analyses 15 made-up companies twice, with one difference: in the first run it gets the fallback table it had
 before the fix, so an agent whose own model is busy may use the judge's. The network is fake but keeps the free tier's
-limits for that model. As in the live runs, four workers share the models, and a call takes the average time of the live
-run of Dec 17, on a clock that jumps instead of waiting. The counts are this simulation's, not the live ones.
+limits for that model: 20 calls a day and 5 a minute. A call refused for the minute limit still uses one of the day's 20
+(REFUSED_COUNT): the live runs show that failed calls count, not that refused ones do. As in the live runs, four workers
+share the models, and a call takes the average time of the live run of Dec 17, on a clock that jumps instead of waiting.
+The counts are this simulation's, not the live ones, and they depend on these settings. The models and the pace are
+fixed (PINNED): DESK_FAST_MODEL, DESK_STRONG_MODEL, DESK_RPM and DESK_STRONG_RPM do not change them.
 """
 
 import json
@@ -37,6 +42,13 @@ SHARED = {
 RUNS = {"demo-shared": SHARED, "demo-reserved": llm.FALLBACKS}  # environment name -> fallback table
 COMPANIES = dict(zip([f"S{i:02}" for i in range(1, 16)], [*SECTORS.values()] * 2, strict=False))
 WORKERS, LITE_SECONDS, OWN_SECONDS, REFUSED_SECONDS = 4, 3.0, 42.0, 0.1
+DAY, MINUTE = 20, 5  # calls the judge's model allows a day and a minute
+REFUSED_COUNT = (
+    True  # does a call refused for the minute limit use one of the day's? F10 shows it only for failed calls
+)
+# The settings that the fallback tables and the limits above were written for. The desk reads them once, when it is
+# imported, and some modules keep a copy, so each copy is reset while a run is on.
+PINNED = {"FAST_MODEL": "gemini-3.5-flash-lite", "STRONG_MODEL": "gemini-3.5-flash", "STRONG_RPM": 5.0}
 HEAD = "The judge's own model is"
 ROWS = {
     "verdicts": "Verdicts",
@@ -102,7 +114,7 @@ class FreeTier(fixture.Gemini):
     """Answers like the API, which allows the judge's model 20 calls a day and 5 a minute."""
 
     def __init__(self, clock: Clock):
-        self.broken, self.clock, self.calls = True, clock, []
+        self.broken, self.clock, self.calls, self.spent = True, clock, [], 0  # spent: the day's calls that are used up
 
     def __call__(self, request):
         model = request.url.path.split("/")[-1].split(":")[0]
@@ -110,10 +122,13 @@ class FreeTier(fixture.Gemini):
         if model in OWN:
             model, seconds = OWN[1], OWN_SECONDS  # Google answers with the newer name
             self.calls.append(self.clock.now)
-            if len(self.calls) > 20:
+            if self.spent >= DAY:
                 refusal = "Quota exceeded: RequestsPerDayPerProjectPerModel. Please retry in 23h5m33.9s."
-            elif sum(self.clock.now - t < 60 for t in self.calls) > 5:
-                refusal = "Quota exceeded: RequestsPerMinutePerProjectPerModel. Please retry in 30s."
+            else:
+                if sum(self.clock.now - t < 60 for t in self.calls) > MINUTE:
+                    refusal = "Quota exceeded: RequestsPerMinutePerProjectPerModel. Please retry in 30s."
+                if refusal is None or REFUSED_COUNT:
+                    self.spent += 1
         self.clock.sleep(REFUSED_SECONDS if refusal else seconds)
         return fixture.refuse(refusal) if refusal else self.answer(json.loads(request.content), model)
 
@@ -125,8 +140,12 @@ def analyse(run: str, folder: Path, patch: pytest.MonkeyPatch) -> None:
     patch.setattr(llm, "FALLBACKS", RUNS[run])
     patch.setattr(pipeline, "ThreadPoolExecutor", clock.pool)
     patch.setattr(tracing, "RUN_ID", f"{tracing.RUN_ID}-{run}")  # the two runs are separate conversations
-    patch.delenv("GEMINI_API_KEY", raising=False)
-    patch.delenv("GOOGLE_API_KEY", raising=False)
+    for module in [m for name, m in sys.modules.items() if name.startswith("desk.")]:
+        for name, value in PINNED.items():
+            if hasattr(module, name):
+                patch.setattr(module, name, value)
+    for name in ("DESK_RPM", "DESK_WARM_CACHE", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        patch.delenv(name, raising=False)
     gateway = llm.LLM(mode="live", cache_path=folder / "answers.gz")
     http = httpx.Client(transport=httpx.MockTransport(FreeTier(clock)))
     gateway._client = genai.Client(api_key="no-key", http_options=genai.types.HttpOptions(httpx_client=http))
@@ -155,19 +174,22 @@ def tally(spans: list[dict]) -> dict[str, int]:
     }
 
 
+def simulate(run: str, send: bool = False) -> dict[str, int]:
+    """Analyse the companies under one fallback table; count the answers from the spans, or send them to Sentry."""
+    capture = fixture.Capture()
+    if not send:
+        tracing.init(dsn="https://key@o1.ingest.sentry.io/1", transport=capture)
+    elif not tracing.init(environment=run):
+        sys.exit("SENTRY_DSN is not set")
+    with tempfile.TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
+        analyse(run, Path(folder), patch)
+    fixture.sentry_sdk.get_global_scope().set_client(None)
+    return tally(capture.spans)
+
+
 def main(args: list[str]) -> dict[str, dict[str, int]]:
     """Analyse the companies under both tables, then print the counts or leave the spans in Sentry."""
-    counts = {}
-    for run in RUNS:
-        capture = fixture.Capture()
-        if "--send" not in args:
-            tracing.init(dsn="https://key@o1.ingest.sentry.io/1", transport=capture)
-        elif not tracing.init(environment=run):
-            sys.exit("SENTRY_DSN is not set")
-        with tempfile.TemporaryDirectory() as folder, pytest.MonkeyPatch.context() as patch:
-            analyse(run, Path(folder), patch)
-        fixture.sentry_sdk.get_global_scope().set_client(None)
-        counts[run] = tally(capture.spans)
+    counts = {run: simulate(run, "--send" in args) for run in RUNS}
     if "--send" in args:
         print(f"Sent to the environments {' and '.join(RUNS)}.")
         return counts

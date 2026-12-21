@@ -572,3 +572,17 @@ def test_head_has_icon_manifest_and_previews(page):
     assert (STATIC / "icon.svg").exists() and manifest["short_name"]
     metas = {a.get("name") or a.get("property") for t, a in page.tags if t == "meta"}
     assert {"description", "theme-color", "og:title", "og:description"} <= metas
+
+
+def test_the_kept_group_does_not_claim_a_verdict_for_a_failed_analysis():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required to execute the forecasts note")
+    template = "function keptNote" + JS.split("function keptNote", 1)[1].split("\n}", 1)[0] + "\n}"
+    script = f"{template}\nconst ok = {{}}, failed = {{ error: true }};\n" + (
+        "console.log(JSON.stringify([keptNote([ok], [ok]), keptNote([ok], [ok, failed]), keptNote([], [ok])]));"
+    )
+    run = subprocess.run([node], input=script, encoding="utf-8", capture_output=True, check=True)
+    unchanged, mixed, none_changed = json.loads(run.stdout)
+    assert "asked for no change" in unchanged  # every kept row has a verdict: the sentence is true
+    assert mixed == none_changed == ""  # one failed row has none; nothing changed, so nothing to explain

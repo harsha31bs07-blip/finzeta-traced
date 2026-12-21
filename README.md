@@ -66,15 +66,26 @@ Failed calls to it                             7         0
 Both runs use today's code; only the fallback table differs. The first run gets the table the desk had before the fix, so an
 agent whose own model is busy may use the judge's. The fake network keeps the free tier's limits for that model: 20 calls a
 day, 5 a minute. As in the live runs, four workers share the models, and a call takes the average time of the Dec 17 run:
-3 s for a Lite model, 42 s for the judge's.
+3 s for a Lite model, 42 s for the judge's. The models and the pace are fixed, so `DESK_FAST_MODEL`, `DESK_STRONG_MODEL`,
+`DESK_RPM` and `DESK_STRONG_RPM` do not change this demo.
 
-This is a simulation, so its counts are not those of the [real runs](#what-the-traces-showed). When we varied the workers (2 to 8)
-and the call times, the judge got its own model for 1 to 9 of the 15 verdicts in the first run, and for all 15 in the second.
+This is a simulation, so its counts are not those of the [real runs](#what-the-traces-showed), and two of its choices matter:
+
+- **The timing.** On a grid of nine settings (2, 4 or 8 workers; Lite and judge calls of 2 s and 20 s, 3 s and 42 s, or 4 s and
+  60 s) the first run gave the judge its own model for 0 to 15 of the 15 verdicts, and the second run for all 15 every time. With
+  2 workers and calls of 4 s and 60 s the judge gets its own model for 15 of the 15 verdicts; with 8 workers and calls of 2 s
+  and 20 s, for 0 of the 15. The constants at the top of `tests/quota_demo.py` set them.
+- **The refusals.** The fake network counts a call that it refuses for the minute limit against the day's 20, like every other
+  call. The live runs suggest that failed calls count ([Dec 19](#what-the-traces-showed)), not whether a refusal does. With
+  `REFUSED_COUNT = False` the first run gives the judge its own model for 8 of the 15 verdicts instead of 5, and other agents get
+  12 answers instead of 10.
 
 The counts come from the spans, with the filters of [What the traces showed](#what-the-traces-showed). With `SENTRY_DSN` set,
 `--send` sends both runs to that project instead, as the environments `demo-shared` and `demo-reserved`, where the same filters
-work; only the durations mean nothing there, because the clock jumps. `tests/test_quota_demo.py` repeats this in CI: it fails when
-another agent can spend the judge's quota again, or when the trace no longer says who answered.
+work. Use a scratch project: the token counts are made up, the refused calls of the first run (the failed calls in the table above)
+arrive as `ClientError` events, so expect an issue, and the durations mean nothing, because the clock jumps. `tests/test_quota_demo.py`
+repeats this in CI: it fails when another agent can spend the judge's quota again, or when the trace no longer says who answered.
+`tests/test_quota_demo_settings.py` keeps the timing, the refusals and the fixed models above true.
 
 ### Trace a real run
 
