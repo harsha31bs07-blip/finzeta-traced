@@ -99,6 +99,8 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
 | Verdicts by the judge's own model | 3 of 15 | 15 of 15 | 2 of 15 | 13 of 15 |
 | Its answers spent by other agents | 15 | 0 | 0 | 0 |
 | Failed calls to it | 38 | 1 | 22 | 3 |
+| Average judge span, waits included | 14.0 s | 52.3 s | 120.6 s | 55.9 s |
+| Whole run | 822 s | 768 s | 1,028 s | 674 s |
 
 - **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and took 15 of its 18 answers on Dec 17. A Lite
   verdict is a successful span, so the swap is easy to miss until the judge's answers are grouped by model. Now only the judge may use that model.

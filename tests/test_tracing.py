@@ -11,6 +11,7 @@ import pytest
 import sentry_sdk
 from fastapi.testclient import TestClient
 from google import genai
+from pydantic import BaseModel
 from sentry_sdk.transport import Transport
 
 from desk import agents, llm, skeptic, tracing
@@ -178,6 +179,9 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     assert [s["finzeta.tool_repeated"] for s in tools] == [False, False, True, False, False]
     assert [s["status"] for s in tools] == ["ok", "ok", "ok", "error", "ok"]
     assert tools[-1]["finzeta.quote_verified"] is True
+    assert json.loads(tools[0]["gen_ai.tool.call.arguments"]) == {"query": "auditor resigned"}
+    assert json.loads(tools[0]["gen_ai.tool.call.result"])["count"] == 1
+    assert json.loads(tools[-1]["gen_ai.tool.call.result"])["verified"] is True
 
     # analysis and explanation are two traces of one conversation
     ai = [s for s in spans if str(s.get("sentry.op", "")).startswith("gen_ai.")]
@@ -265,7 +269,7 @@ def test_findings_from_unread_passages_are_counted_once_each(sentry, monkeypatch
 
     found = [
         finding("A#p1", "B#p1", "D#p1"),
-        finding("A#p1", "READ#p1"),
+        finding("READ#p1", "A#p1"),
         finding("READ#p1"),
         finding("C#p1", verified=False),
     ]
@@ -372,6 +376,30 @@ def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
     trace_demo.main([])
     out = capsys.readouterr().out
     assert "parse ViewOut  ERROR" in out and "Spent on an unusable answer: 125." in out
+    judge = out.split("invoke_agent Judge")[1].split("explain S01")[0]
+    assert judge.count("ERROR") == 2 and f"[answers for {llm.STRONG_MODEL}]" in judge.splitlines()[-1]
+
+
+def test_a_verdict_names_the_model_that_answered_and_whether_it_was_cached(sentry, monkeypatch, tmp_path):
+    skip_waits(monkeypatch)
+
+    class Verdict(BaseModel):
+        lean: str
+
+    answer = reply([{"text": '{"lean": "keep"}'}], "gemini-3.6-flash")  # Google may serve a newer version
+    gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
+    http = httpx.Client(transport=httpx.MockTransport(lambda _request: answer))
+    gateway._client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
+    for _ in range(2):
+        with tracing.company_run("analyse", "S01"), tracing.agent("Judge", "S01"):
+            gateway.json("system", "ask", Verdict, strong=True)
+    sentry_sdk.flush()
+    spans = [attrs(s) for s in sentry.spans]
+    chats = [s for s in spans if s.get("sentry.op") == "gen_ai.chat"]
+    judge = [s for s in spans if s.get("sentry.op") == "gen_ai.invoke_agent"]
+    assert [s["gen_ai.response.model"] for s in chats] == ["gemini-3.6-flash"]  # the second verdict made no call
+    assert [s["finzeta.cache_hit"] for s in judge] == [False, True]
+    assert {s["finzeta.model_used"] for s in judge} == {"gemini-3.6-flash"}
 
 
 def test_span_is_emptied_when_cleaning_fails(sentry, monkeypatch):
