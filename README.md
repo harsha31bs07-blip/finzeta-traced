@@ -1,12 +1,13 @@
 # FinZeta: an AI research desk that shows its proof
 
-**12 of 15 verdicts came from the wrong model, and every one of those verdict spans was green.** [Sentry Agent
-Tracing](#sentry-agent-tracing) showed why: the desk's other agents had used up the judge's daily Gemini quota. With that quota
+**On Dec 17 the judge asked for its own Gemini model, and for 12 of 15 companies a smaller Lite model answered. All 12 of
+those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
+answers its model gave, and the daily quota was gone after five minutes. With that quota
 reserved, the judge's own model gave 15, 2 and 13 of 15 verdicts on three later days; on the day of the 2, Google was overloaded.
 [See a trace without a key](#see-a-trace-without-any-key).
 
 FinZeta is a multi-agent research desk for first-time investors
-that is **right, sourced and hard to fool**. It researches companies, makes analysts with different views argue,
+that **checks its sources, tests its forecasts and screens for manipulation**. It researches companies, makes analysts with different views argue,
 commits to calibrated probabilities, cites every verified claim to its source passage or price metric, refuses manipulation, and builds a
 risk-managed **paper** portfolio, then explains it in plain language.
 
@@ -63,7 +64,8 @@ python -m desk run --companies INFY ONGC --out runs/dev/outputs
 
 In PowerShell, open a new window, set each one as `$env:SENTRY_DSN = "..."`, run the last command and close the window.
 
-`DESK_LLM=replay` is not a way to see model calls: saved answers give agent spans only, with no model, tool or token data.
+`DESK_LLM=replay` is not a way to see model calls: agent spans keep the recorded model names and the citation checks run, but there are
+no model calls and no token data.
 
 ### What is recorded
 
@@ -82,11 +84,15 @@ numbers, API keys, local folders and the command line; web visitors are not trac
 ### What the traces showed
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
-`finzeta.model_used`: one span per accepted verdict. Google serves the judge's model under two
+`finzeta.model_used`: one span per accepted verdict. Add
+`finzeta.cache_hit:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag.
+
+Google serves the judge's model under two
 names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count both as the judge's own model. For its failed calls, filter
 `span.op:gen_ai.chat span.status:error gen_ai.request.model:[gemini-3.5-flash,gemini-3.6-flash]`; with `span.status:ok`, grouped by
-`gen_ai.agent.name`, the same filter shows who spent the quota. Answers from the desk's cache keep their recorded model: add
-`finzeta.cache_hit:false` when a run reuses a `DESK_CACHE`. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
+`gen_ai.agent.name`, the same filter shows who spent the quota.
+
+The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
 
 | | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 | After, Dec 20 |
 |---|---|---|---|---|
@@ -95,7 +101,9 @@ names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count bo
 | Failed calls to it | 38 | 1 | 22 | 3 |
 
 - **The bug was ours.** The other agents borrowed the judge's model when theirs was busy and used up its day. A Lite
-  verdict is a successful span, so the swap only shows when the judge's answers are grouped by model. Now only the judge may use that model.
+  verdict is a successful span, so the swap is easy to miss until the judge's answers are grouped by model. Now only the judge may use that model.
+- **A second bug hid in the failed calls.** 30 of the 38 were refusals because the day's quota was spent. Our retry code read
+  only waits given in seconds, so "retry in 23h5m33.9s" became a 30-second pause and another try. It now stops until the quota resets.
 - **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
   disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
   run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.
