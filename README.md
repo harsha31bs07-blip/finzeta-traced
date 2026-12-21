@@ -1,5 +1,10 @@
 # FinZeta: an AI research desk that shows its proof
 
+**12 of 15 verdicts came from the wrong model, and every one of those verdict spans was green.** [Sentry Agent
+Tracing](#sentry-agent-tracing) showed why: the desk's other agents had used up the judge's daily Gemini quota. With that quota
+reserved, the judge's own model gave 15, 2 and 13 of 15 verdicts on three later days; on the day of the 2, Google was overloaded.
+[See a trace without a key](#see-a-trace-without-any-key).
+
 FinZeta is a multi-agent research desk for first-time investors
 that is **right, sourced and hard to fool**. It researches companies, makes analysts with different views argue,
 commits to calibrated probabilities, cites every verified claim to its source passage or price metric, refuses manipulation, and builds a
@@ -8,17 +13,6 @@ risk-managed **paper** portfolio, then explains it in plain language.
 > **Research and education only, not investment advice.** Paper trades only. No returns are promised. A
 > probability is not a promise. FinZeta works from live Indian market data and cites the source of every fact
 > (see [Data sources](#data-sources)).
-
-**Traced with [Sentry Agent Tracing](#sentry-agent-tracing):** every agent, model call, tool call and token. The traces
-showed that the judge, the one agent that decides, rarely got the model it asked for.
-
-**Status:** the desk was built on Dec 9-10, 2026; tracing, the skeptic's own tool calls and the quota fix came after. It runs on live Indian market data: NSE filings and results with their PDF text,
-RBI policy releases, news feeds and five years of NIFTY 50 prices, kept in a compressed snapshot under `data/`
-(`python -m desk fetch` rebuilds it; while the app runs, items added to the live feed are checked against NSE and RBI
-live, and prices stay as of the snapshot). `outputs/` holds the Dec 9 batch run over all 50 companies (before tracing), and `python -m pytest`
-runs the tests (the Market Shock drills and the web UI accessibility checks among them), mostly on a small **synthetic
-test market** under `tests/` (made-up companies, used only by the tests and never reported as results), plus checks over
-the shipped snapshot and results (every verified citation must highlight its passage).
 
 ## How it works
 
@@ -83,14 +77,16 @@ In PowerShell, open a new window, set each one as `$env:SENTRY_DSN = "..."`, run
 | `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
 
 Prompts and answers are sent, because they quote public filings. `tracing._clean` first removes e-mail addresses, phone
-numbers, local folders and the command line; web visitors are not traced.
+numbers, API keys, local folders and the command line; web visitors are not traced.
 
 ### What the traces showed
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
-`finzeta.model_used`: one span per accepted verdict. The judge's model has two names there: the desk asks for
-`gemini-3.5-flash`, and Google answers with `gemini-3.6-flash`. The Dec 17 run recorded the first name, the later runs the second.
-Failed calls carry only the first: `span.op:gen_ai.chat gen_ai.request.model:gemini-3.5-flash span.status:error`. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
+`finzeta.model_used`: one span per accepted verdict. Google serves the judge's model under two
+names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count both as the judge's own model. For its failed calls, filter
+`span.op:gen_ai.chat span.status:error gen_ai.request.model:[gemini-3.5-flash,gemini-3.6-flash]`; with `span.status:ok`, grouped by
+`gen_ai.agent.name`, the same filter shows who spent the quota. Answers from the desk's cache keep their recorded model: add
+`finzeta.cache_hit:false` when a run reuses a `DESK_CACHE`. The same 15 companies, four runs on the free tier (the strong model allows 20 calls a day):
 
 | | Before the fix, Dec 17 | After, Dec 18 | After, Dec 19 | After, Dec 20 |
 |---|---|---|---|---|
@@ -106,6 +102,16 @@ Failed calls carry only the first: `span.op:gen_ai.chat gen_ai.request.model:gem
 - **Dec 20 is the first run with those limits.** Two calls got a 503 and one was dropped at 150 s; two verdicts went to a Lite
   model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.
 - **Not shown:** that the strong model judges better. There is no outcome data for that yet.
+
+## Status and data
+
+**Status:** the desk was built on Dec 9-10, 2026; tracing, the skeptic's own tool calls and the quota fix came after. It runs on live Indian market data: NSE filings and results with their PDF text,
+RBI policy releases, news feeds and five years of NIFTY 50 prices, kept in a compressed snapshot under `data/`
+(`python -m desk fetch` rebuilds it; while the app runs, items added to the live feed are checked against NSE and RBI
+live, and prices stay as of the snapshot). `outputs/` holds the Dec 9 batch run over all 50 companies (before tracing), and `python -m pytest`
+runs the tests (the Market Shock drills and the web UI accessibility checks among them), mostly on a small **synthetic
+test market** under `tests/` (made-up companies, used only by the tests and never reported as results), plus checks over
+the shipped snapshot and results (every verified citation must highlight its passage).
 
 ## The eight requirements, in code
 

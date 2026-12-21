@@ -161,6 +161,13 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     assert judge[-1]["gen_ai.request.model"] != llm.STRONG_MODEL
     assert judge[-1]["finzeta.fallback"] is True
 
+    # the README counts verdicts by these attributes of the judge's agent span
+    verdict = [s for s in spans if s.get("sentry.op") == "gen_ai.invoke_agent" and s["gen_ai.agent.name"] == "Judge"]
+    assert [s["status"] for s in verdict] == ["ok"]
+    assert verdict[0]["finzeta.model_requested"] == llm.STRONG_MODEL
+    assert verdict[0]["finzeta.model_used"] == judge[-1]["gen_ai.request.model"]
+    assert verdict[0]["finzeta.cache_hit"] is False
+
     # the broken answer cost tokens that the desk's own meter never counted
     seen = sum(s.get("gen_ai.usage.input_tokens", 0) for s in chats)
     assert seen - desk.llm.usage["input_tokens"] == 100
@@ -294,6 +301,9 @@ def test_sentry_gets_no_contact_visitor_or_machine_details(sentry):
         (json.dumps("Contact\njane@corp.example"), json.dumps("Contact\n[email]")),
         (json.dumps("Contact\xa0jane@corp.example"), json.dumps("Contact\xa0[email]")),
         (json.dumps(json.dumps("Contact\njane@corp.example")), json.dumps(json.dumps("Contact\n[email]"))),
+        ("Mail: jane.doe\n@corp.example, Tel: 022-6698 4321 &amp; 6698 4322 & 1111111", "Mail: [email], [phone]"),
+        (json.dumps("a\njane\n@ corp.example\nb"), json.dumps("a\n[email]\nb")),
+        ("Allotted 1,000 shares @ Rs.10.50, margin @12.5 and i.e.\n@99", None),
         ("Revenue +912345678 rupees, up 91 from 1234567890", None),
         ("Mobile revenue 12345 crore in 2025-26", None),
         (r"C:\Users\O'Connor\desk\x.py", r"~\desk\x.py"),
@@ -316,6 +326,26 @@ def test_a_broken_api_key_is_never_quoted_in_an_error(sentry, monkeypatch, tmp_p
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY has a space") as caught:
         gateway.client()
     assert "half" not in str(caught.value)
+
+
+def test_a_key_that_the_api_quotes_never_reaches_sentry(sentry, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "quoted-key-123")
+    refusal = {"error": {"code": 400, "message": "API key quoted-key-123 not valid", "status": "INVALID_ARGUMENT"}}
+    http = httpx.Client(transport=httpx.MockTransport(lambda _request: httpx.Response(400, json=refusal)))
+    client = genai.Client(api_key="quoted-key-123", http_options=genai.types.HttpOptions(httpx_client=http))
+    with tracing.company_run("analyse", "S01"), pytest.raises(genai.errors.ClientError):
+        client.models.generate_content(model=llm.FAST_MODEL, contents="ask")
+    sentry_sdk.flush()
+    sent = json.dumps(sentry.spans) + json.dumps(sentry.events, default=str)
+    assert sentry.events and "[key]" in sent and "quoted-key-123" not in sent
+
+
+def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
+    from . import trace_demo
+
+    trace_demo.main([])
+    out = capsys.readouterr().out
+    assert "parse ViewOut  ERROR" in out and "Spent on an unusable answer: 125." in out
 
 
 def test_span_is_emptied_when_cleaning_fails(sentry, monkeypatch):

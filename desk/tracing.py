@@ -25,15 +25,18 @@ RUN_ID = uuid.uuid4().hex[:8]  # groups the traces of one process
 _ESCAPED = r"\\+(?:u(?:00a0|20[0-2][0-9a-f])|[nrt])"  # a special space or dash, or a line break, inside JSON text
 _GAP = rf"(?:[ ()/\xa0\u2000-\u202f-]|{_ESCAPED})"
 _AFTER_LABEL = rf"(?:\W|{_ESCAPED}){{0,5}}"
+_BEFORE = r"(\\+(?:u[0-9a-fA-F]{4}|[nrtbf])|(?<!\\))"  # an escape in front of an address stays: JSON remains JSON
+_BREAK = rf"(?:\s|{_ESCAPED}){{0,3}}"
 _PRIVATE = [
-    # the JSON escape in front of an address stays, so that cleaned JSON is still JSON
-    (re.compile(r"(\\+(?:u[0-9a-fA-F]{4}|[nrtbf])|(?<!\\))[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), r"\1[email]"),
+    (re.compile(rf"{_BEFORE}[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), r"\1[email]"),
+    # an address that the PDF text split at the @; "1,000 shares @ Rs.10.50" is not one
+    (re.compile(rf"{_BEFORE}[\w.+-]+{_BREAK}@{_BREAK}[\w-]+(?:\.[\w-]+)*\.[a-z]{{2,}}\b"), r"\1[email]"),
     (
         re.compile(
             rf"(?i)(?:\+ ?91(?:(?:{_GAP}|\s){{0,3}}\d){{10}}(?!\d)"  # an Indian number, or one with a phone label
             rf"|(?:\b|(?<=\\[nrt]))(?:tele(?:phone|fax)?|phone|ph|tel|fax|mob(?:ile)?|epabx)\b{_AFTER_LABEL}"
             rf"(?:(?:nos?|number)\b{_AFTER_LABEL})?"
-            rf"\d(?:\d|{_GAP}){{6,}}\d)(?: ?[,/] ?\d(?:\d|{_GAP}){{5,}}\d)*"
+            rf"\d(?:\d|{_GAP}){{6,}}\d)(?: ?(?:[,/&]|&amp;) ?\d(?:\d|{_GAP}){{5,}}\d)*"
         ),
         "[phone]",
     ),
@@ -44,6 +47,7 @@ _PRIVATE = [
         "~",
     ),
 ]
+_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GNANI_API_KEY")  # an API may quote a refused key in its error
 _DROPPED = ("abs_path", "process.command_args")  # they name folders of the machine that runs the desk
 
 
@@ -78,8 +82,11 @@ def init(**options: Any) -> bool:
 
 
 def _clean(value: Any) -> Any:
-    """Copy a span or event without contact details, local folders or the command line."""
+    """Copy a span or event without contact details, API keys, local folders or the command line."""
     if isinstance(value, str):
+        for name in _KEYS:
+            if key := os.environ.get(name, "").strip():
+                value = value.replace(key, "[key]")
         for pattern, label in _PRIVATE:
             value = pattern.sub(label, value)
         return value
