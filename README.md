@@ -408,3 +408,9 @@ As the rules require: this project was built during the hackathon with AI coding
 (Anthropic) wrote most of the code under the author's direction, and **OpenAI Codex** reviewed the design and the code
 and wrote some of the fixes. Open-source libraries used: FastAPI, pydantic, pandas, NumPy, scikit-learn, google-genai,
 uvicorn, pytest; development tools: ruff.
+
+## License
+
+The code and its documentation are under the [MIT License](LICENSE). It does not cover what belongs to others: the
+filings, news and prices in `data/`, the passages quoted from them in `outputs/` and `replay/`, and the company logos in
+`desk/static/logos/` (licence per logo in `credits.json`). Those keep their owners' terms; see [Data sources](#data-sources).
