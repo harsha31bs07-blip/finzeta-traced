@@ -179,3 +179,16 @@ def test_demos_stay_offline_when_the_shell_picks_an_open_judge(monkeypatch):
 def test_a_stand_in_is_known_by_its_full_name_too():
     assert llm.is_stand_in("gemini-3.1-flash-lite") and llm.is_stand_in("models/gemini-3.1-flash-lite")
     assert not llm.is_stand_in("gemini-3.6-flash")
+
+
+def test_a_silent_gemini_call_rests_the_model(network, tmp_path, monkeypatch):
+    def silent(request):
+        raise httpx.ReadTimeout("silent", request=request)
+
+    rests = []
+    monkeypatch.setattr(httpx.Client, "_transport_for_url", lambda self, url: httpx.MockTransport(silent))
+    monkeypatch.setattr(llm._Limiter, "penalize", lambda self, model, seconds: rests.append((model, seconds)))
+    with pytest.raises(httpx.ReadTimeout):
+        llm.LLM(mode="live", cache_path=tmp_path / "answers.gz").json("s", "p", agents.JudgeOut, strong=True)
+    assert rests[: llm.STRONG_TRIES] == [("gemini-3.5-flash", 60.0)] * llm.STRONG_TRIES
+    assert {seconds for _, seconds in rests[llm.STRONG_TRIES :]} == {10.0}

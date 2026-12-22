@@ -283,9 +283,8 @@ class LLM:
                     raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
                 if re.search(r"[^!-~]", self._api_key):  # the HTTP client would quote the whole key in its error
                     raise RuntimeError("GEMINI_API_KEY has a space, line break or other odd character inside")
-                options = types.HttpOptions(
-                    timeout=int(CALL_TIMEOUT * 1000), client_args={"event_hooks": tracing.HTTP_HOOKS}
-                )
+                # Our own client: google-genai 3 would bring httpx2, whose timeouts _retry does not know.
+                options = types.HttpOptions(timeout=int(CALL_TIMEOUT * 1000), httpx_client=_http_client())
                 self._client = genai.Client(api_key=self._api_key, http_options=options)
             return self._client
 
@@ -305,7 +304,7 @@ class LLM:
                     base_url=os.environ.get("DESK_OPEN_BASE_URL", "https://integrate.api.nvidia.com/v1"),
                     max_retries=0,
                     timeout=CALL_TIMEOUT,
-                    http_client=httpx.Client(event_hooks=tracing.HTTP_HOOKS, timeout=CALL_TIMEOUT),
+                    http_client=_http_client(),
                 )
             return self._open_client
 
@@ -500,6 +499,11 @@ class LLM:
     def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
         """Call the API; _retry has already waited for a dispatch slot."""
         return self.client().models.generate_content(model=model, contents=contents, config=cfg)
+
+
+def _http_client() -> httpx.Client:
+    """The HTTP client of both model APIs: failed calls get their cause, silent ones are cut, no redirects."""
+    return httpx.Client(event_hooks=tracing.HTTP_HOOKS, timeout=CALL_TIMEOUT)
 
 
 def is_stand_in(used: str) -> bool:
