@@ -116,8 +116,9 @@ no model calls and no token data.
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
 | `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
 
-Prompts and answers are sent, because they quote public filings. `tracing._clean` first removes e-mail addresses, phone
-numbers, API keys, local folders and the command line; web visitors are not traced.
+Prompts and answers are sent, because they quote public filings. `tracing._clean` first masks e-mail addresses, phone
+numbers, API keys, local folders and the command line. It works by pattern, so an oddly written phone number from a public filing can slip through.
+Web visitors are not traced.
 
 ### What the traces showed
 
@@ -170,16 +171,16 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   | Average judge span, waits included | 102.6 s | 26.7 s |
   | Whole run | 1,089 s | 776 s |
 
-  One run each, and Google was a little less busy in the second. Nemotron is less steady than the Lite models: asked the same 50 judge prompts six times, it
+  One run each, and in the second the other agents had fewer failed calls too. Nemotron is less steady than the Lite models: asked the same 50 judge prompts six times, it
   disagreed with itself in 24% of pairs, the two Lite models (three times each) in 1 to 3%, and with each other in 16%. How steady the Gemini judge is was not
   measured. A majority of three votes lowered the 24% to 14%. So it is an option (see [Models and cost](#models-and-cost)), not the default.
 - **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
   models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
 - **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
   waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
-  15 companies, same claims, one run per prompt): 54 calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
+  15 companies, same claims, one run per prompt): 54 successful calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
   accepted instead of 27 of 30. The times cannot be compared, because failed calls took a large part of both runs.
-  In the two full runs of Dec 22 the search needed 51 and 50 calls, the four older runs 89 to 99, and 28 of 34 and 30 of 38 findings were accepted; the
+  In the two full runs of Dec 22 the search needed 51 and 50 successful calls, the four older runs 89 to 99, and 28 of 34 and 30 of 38 findings were accepted; the
   older runs had 21 to 29 accepted. So the full runs show no loss, and the test above had three fewer: one run each cannot settle it.
 - **Not shown:** that any of these models judges better than another. There is no outcome data for that yet.
 
