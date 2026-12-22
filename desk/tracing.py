@@ -181,15 +181,15 @@ def _call_started(_request: httpx.Request) -> None:
 
 
 def _call_answered(response: httpx.Response) -> None:
-    """Give a refused model call its cause. The SDK marks the call as failed, but does not say why.
+    """Give a refused or unfinished model call its cause. The SDK marks the call as failed, but does not say why.
 
     The scope is the one `attempt` opened, so the cause reaches this call's spans and no others.
     """
+    response.read()  # an answer that breaks off raises here and stays unanswered; the client reads it again from memory
     scope = sentry_sdk.get_current_scope()
     if response.status_code < 400:
         scope.remove_attribute("error.type")
         return
-    response.read()  # the client reads it again from memory
     spent = response.status_code == 429 and "PerDay" in response.text
     scope.set_attribute("error.type", "429_per_day" if spent else str(response.status_code))
 

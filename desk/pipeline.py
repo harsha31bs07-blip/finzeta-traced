@@ -75,7 +75,7 @@ class DeskForecast(Forecast):
 
     adjustment_cap: float = 0.0
     adjustment_reason: str = "No judge decision available"
-    judge_model: str = ""  # the model that wrote the verdict; empty in forecasts saved before Dec 22 2026
+    judge_model: str = ""  # the model that wrote the verdict; empty without one, and in runs before Dec 22 2026
     judge_stand_in: bool = False  # it was not the judge's own model
 
 
@@ -1028,7 +1028,7 @@ class Desk:
                     "weight": round(float(self.weights.get(c, 0.0)), 4),
                     "decisive_claims": " ".join(f.decisive_claim_ids),
                     "judge_model": f.judge_model,
-                    "judge_stand_in": f.judge_stand_in,
+                    "judge_stand_in": f.judge_stand_in if f.judge_model else "",
                     "thesis": f.thesis,
                 }
             )

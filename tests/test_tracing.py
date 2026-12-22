@@ -394,12 +394,19 @@ def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
 def test_a_failed_model_call_says_why(sentry, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "real-key")
     per_day = "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+
+    class BreaksOff(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"candidates": ['
+            raise httpx.ReadTimeout("silent")
+
     answers = iter(
         [
             refuse("quota"),
             refuse(per_day),
             httpx.Response(503, json={}),
             None,
+            httpx.Response(200, stream=BreaksOff()),
             reply([{"text": "ok"}], "gemini-3.6-flash"),
         ]
     )
@@ -415,14 +422,14 @@ def test_a_failed_model_call_says_why(sentry, monkeypatch):
     http = httpx.Client(transport=httpx.MockTransport(serve), event_hooks=hooks)
     client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
     with tracing.agent("Judge", "S01"):
-        for number in range(1, 5):
+        for number in range(1, 6):
             with pytest.raises(Exception), tracing.attempt(number, "a", "a"):  # noqa: B017 - each has its own class
                 client.models.generate_content(model="gemini-3.5-flash", contents="ask")
-        with tracing.attempt(5, "a", "a"):
+        with tracing.attempt(6, "a", "a"):
             assert client.models.generate_content(model="gemini-3.5-flash", contents="ask").text == "ok"
     sentry_sdk.flush()
     chats = [(s["status"], attrs(s).get("error.type")) for s in sentry.spans if s["name"].startswith("chat")]
-    causes = ["429", "429_per_day", "503", "no_response"]
+    causes = ["429", "429_per_day", "503", "no_response", "no_response"]
     assert chats == [*(("error", cause) for cause in causes), ("ok", None)]
     agent = next(attrs(s) for s in sentry.spans if s["name"] == "invoke_agent Judge")
     assert "error.type" not in agent
@@ -448,7 +455,11 @@ def test_a_verdict_names_the_model_that_answered_and_whether_it_was_cached(sentr
     assert [s["gen_ai.response.model"] for s in chats] == ["gemini-3.6-flash"]  # the second verdict made no call
     assert [s["finzeta.cache_hit"] for s in judge] == [False, True]
     assert {s["finzeta.model_used"] for s in judge} == {"gemini-3.6-flash"}
+    from .quota_demo import SHARED  # it imports this module
+
+    monkeypatch.setattr(llm, "FALLBACKS", SHARED)  # the demo's old table lists it as a fallback
     assert not llm.is_stand_in("gemini-3.6-flash")  # a newer version of the judge's model is no stand-in
+    assert llm.is_stand_in("gemini-3.1-flash-lite")
 
 
 def test_span_is_emptied_when_cleaning_fails(sentry, monkeypatch):

@@ -486,12 +486,12 @@ function bindIndicSwitch(root, show) {
 function ruledBy(f) {
   if (!f.judge_model) return "";
   return f.judge_stand_in
-    ? `<p class="sub"><span class="pill warn">Stand-in</span> ${esc(f.judge_model)} made this call: the judge's own model was not available. Another model can decide differently.</p>`
+    ? `<p class="sub"><span class="pill warn">Stand-in</span> ${esc(f.judge_model)} made this call, not the judge's own model. Another model can decide differently.</p>`
     : `<p class="sub">Decided by the judge's own model, ${esc(f.judge_model)}.</p>`;
 }
 function standInNote(rows) {
   const known = rows.filter((f) => f.judge_model), n = known.filter((f) => f.judge_stand_in).length;
-  return n ? ` A stand-in model made ${n} of the ${known.length} calls: the judge's own model was not available.` : "";
+  return n ? ` A stand-in model made ${n} of the ${known.length} calls, not the judge's own model.` : "";
 }
 const computedNote = (f, field) => (f.computed || []).includes(field) ? ' <span class="sub">(computed by the desk, not written by the judge)</span>' : "";
 

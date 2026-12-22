@@ -47,6 +47,8 @@ FALLBACKS = {
     "gemini-3.1-flash-lite": ["gemini-3.5-flash-lite"],
 }
 FALLBACKS.setdefault(STRONG_MODEL, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+# The models whose verdict is marked as a stand-in's. Fixed here: the quota demo swaps FALLBACKS while it runs.
+STAND_INS = frozenset(FALLBACKS[STRONG_MODEL]) - {STRONG_MODEL.removeprefix("models/")}
 STRONG_RPM = float(os.environ.get("DESK_STRONG_RPM", "5"))  # the free tier refuses a sixth Flash call in a minute
 STRONG_PATIENCE = (
     90.0  # seconds one verdict, in total, waits for the judge's own model while a Lite model is free sooner
@@ -430,7 +432,7 @@ class LLM:
 
 def is_stand_in(used: str) -> bool:
     """Whether a verdict came from one of the models that step in for the judge's own."""
-    return used in FALLBACKS[STRONG_MODEL]
+    return used in STAND_INS
 
 
 def _served(r: types.GenerateContentResponse, model: str) -> str:
