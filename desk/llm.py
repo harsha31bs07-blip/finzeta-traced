@@ -34,6 +34,12 @@ if TYPE_CHECKING:
 
 T = TypeVar("T", bound=BaseModel)
 
+
+def _is_open(model: str) -> bool:
+    """Route provider/model names to the OpenAI-compatible endpoint, except Gemini's models/ prefix."""
+    return "/" in model and not model.startswith("models/")
+
+
 # Tested Dec 9 2026 on the project key (free tier): 2.5-flash is closed to new users; Pro and Gemini 4 return quota 0;
 # 3.7/3.8-flash answer 503 under load. Research, debate and explanations use Flash-Lite; the judge uses Flash.
 # The key allows about 15 calls a minute per Lite model, so calls are paced and rotated (see _Limiter).
@@ -49,7 +55,8 @@ FALLBACKS = {
 FALLBACKS.setdefault(STRONG_MODEL, ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
 # The models whose verdict is marked as a stand-in's. Fixed here: the quota demo swaps FALLBACKS while it runs.
 STAND_INS = frozenset(FALLBACKS[STRONG_MODEL]) - {STRONG_MODEL.removeprefix("models/")}
-STRONG_RPM = float(os.environ.get("DESK_STRONG_RPM", "5"))  # the free tier refuses a sixth Flash call in a minute
+# Gemini's free tier refuses a sixth Flash call in a minute; NVIDIA's free endpoint allows about 40.
+STRONG_RPM = float(os.environ.get("DESK_STRONG_RPM", "30" if _is_open(STRONG_MODEL) else "5"))
 STRONG_PATIENCE = (
     90.0  # seconds one verdict, in total, waits for the judge's own model while a Lite model is free sooner
 )
@@ -114,6 +121,8 @@ class _Limiter:
 
     def _gap(self, model: str) -> float:
         """Seconds between two calls to the model."""
+        if model == STRONG_MODEL and _is_open(model):
+            return 60.0 / STRONG_RPM  # the separate endpoint does not share Gemini's rate limit
         return 60.0 / (min(self.rpm, STRONG_RPM) if model == STRONG_MODEL else self.rpm)
 
     @contextmanager
@@ -238,6 +247,12 @@ class LLM:
         }
         self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
+        self._open_client = None
+        if self.mode == "live" and fake is None:
+            if _is_open(FAST_MODEL):
+                raise RuntimeError("DESK_FAST_MODEL must be a Gemini model for tool conversations")
+            if _is_open(STRONG_MODEL):
+                self.open_client()  # fail on a missing key before a Lite model can stand in
         self._api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
         quota = None
         if self.mode == "live" and fake is None and self._api_key:
@@ -273,6 +288,26 @@ class LLM:
                 )
                 self._client = genai.Client(api_key=self._api_key, http_options=options)
             return self._client
+
+    def open_client(self):
+        """Return the one OpenAI-compatible client for the judge."""
+        with self.lock:
+            if self._open_client is None:
+                key = os.environ.get("NVIDIA_API_KEY", "").strip()
+                if not key:
+                    raise RuntimeError("NVIDIA_API_KEY is not set (or run with DESK_LLM=replay)")
+                if re.search(r"[^!-~]", key):
+                    raise RuntimeError("NVIDIA_API_KEY has a space, line break or other odd character inside")
+                import openai
+
+                self._open_client = openai.OpenAI(
+                    api_key=key,
+                    base_url=os.environ.get("DESK_OPEN_BASE_URL", "https://integrate.api.nvidia.com/v1"),
+                    max_retries=0,
+                    timeout=CALL_TIMEOUT,
+                    http_client=httpx.Client(event_hooks=tracing.HTTP_HOOKS, timeout=CALL_TIMEOUT),
+                )
+            return self._open_client
 
     def json(self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2) -> T:
         """Return the model's answer as a validated schema object, from the cache when possible."""
@@ -367,7 +402,11 @@ class LLM:
             with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="reserve"):
                 time.sleep(wait)
             try:
-                self.client()  # built before the slot is taken, so that a slow start does not bunch the first calls
+                # Build the client before taking the slot so a slow start does not bunch the first calls.
+                if _is_open(m):
+                    self.open_client()
+                else:
+                    self.client()
                 with tracing.attempt(number, model, m):
                     left = max(1.0, deadline - time.monotonic())
                     with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="dispatch"):
@@ -378,11 +417,18 @@ class LLM:
                 last = e
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
-                status = msg[:3]  # an API error starts with its HTTP status; other errors can contain any number
+                transport = isinstance(e, httpx.TransportError)
+                if _is_open(m):
+                    import openai
+
+                    status = str(getattr(e, "status_code", ""))
+                    transport = transport or isinstance(e, openai.APIConnectionError)
+                else:
+                    status = msg[:3]  # Gemini API errors start with their HTTP status
                 if status == "429":
                     rest = _retry_after(msg) or 30.0
                     self.limiter.penalize(m, max(rest, DAILY_PENALTY) if "PerDay" in msg else rest)
-                elif status in ("503", "504") or isinstance(e, httpx.TransportError):
+                elif status in ("503", "504") or transport:
                     self.limiter.penalize(m, OVERLOAD_REST if m == STRONG_MODEL else 10.0)
                 else:
                     time.sleep(1.0)
@@ -392,6 +438,31 @@ class LLM:
         self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float
     ) -> tuple[dict, int, int, str]:
         """Make one structured generation request and return parsed output, usage and the model that answered."""
+        if _is_open(model):
+            response = self.open_client().chat.completions.create(
+                model=model,
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+                temperature=temperature,
+                max_tokens=8192,
+                response_format={
+                    "type": "json_schema",
+                    "json_schema": {"name": schema.__name__, "schema": schema.model_json_schema(), "strict": True},
+                },
+            )
+            with tracing.span(f"parse {schema.__name__}", "desk.parse"):
+                choice = response.choices[0]
+                if not choice.message.content or choice.finish_reason == "length":
+                    raise ValueError("the model returned an empty or incomplete answer")
+                data = json.loads(choice.message.content)
+                schema.model_validate(data)
+            usage = response.usage
+            return (
+                data,
+                usage.prompt_tokens if usage else 0,
+                usage.completion_tokens if usage else 0,
+                response.model or model,
+            )
+
         from google.genai import types
 
         cfg = types.GenerateContentConfig(

@@ -48,7 +48,7 @@ _PRIVATE = [
         "~",
     ),
 ]
-_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GNANI_API_KEY")  # an API may quote a refused key in its error
+_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GNANI_API_KEY", "NVIDIA_API_KEY")  # an API may quote a refused key
 _DROPPED = ("abs_path", "process.command_args")  # they name folders of the machine that runs the desk
 
 
@@ -194,7 +194,7 @@ def _call_answered(response: httpx.Response) -> None:
     scope.set_attribute("error.type", "429_per_day" if spent else str(response.status_code))
 
 
-HTTP_HOOKS = {"request": [_call_started], "response": [_call_answered]}  # for the Gemini client's HTTP requests
+HTTP_HOOKS = {"request": [_call_started], "response": [_call_answered]}
 
 
 def _named(attributes: dict[str, Any]) -> dict[str, Any]:

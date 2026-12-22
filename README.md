@@ -110,7 +110,7 @@ no model calls and no token data.
 |---|---|---|
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
 | `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`); for a verdict also `finzeta.stand_in` |
-| `chat <model>` | Sentry's Google GenAI integration | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback`; for a refused or unanswered call `error.type`: the HTTP status, `429_per_day` for a spent daily quota, `no_response` for a call that was cut or hung up |
+| `chat <model>` | Sentry's Google GenAI integration, and its OpenAI integration for an open-weight judge | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback`; for a refused or unanswered call `error.type`: the HTTP status, `429_per_day` for a spent daily quota, `no_response` for a call that was cut or hung up |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
 | `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
@@ -122,7 +122,8 @@ numbers, API keys, local folders and the command line; web visitors are not trac
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
 `finzeta.model_used`: one span per accepted verdict. Add
-`finzeta.cache_hit:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag.
+`tags[finzeta.cache_hit,boolean]:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag. (Sentry finds a yes/no
+attribute only in this form: `finzeta.cache_hit:false` returns nothing.)
 
 The reader of a forecast sees the same thing: the web app and `forecasts.csv` name the model that ruled and say when it was a stand-in. (Forecasts saved before Dec 22, like the ones in `outputs/`, do not say.)
 `finzeta.stand_in` and `error.type` were added on Dec 22, after the four runs below, so those traces do not have them.
@@ -280,6 +281,13 @@ DESK_OFFLINE=1 python -m desk serve --data data      # host blocks the exchanges
 export GNANI_API_KEY=...                             # optional: Gnani voices for Listen and the Speak it button
 ```
 
+To run the judge on open-weight Nemotron, keep `GEMINI_API_KEY` for the other agents and set these before `run` or `serve`.
+
+```bash
+export DESK_STRONG_MODEL=nvidia/nemotron-3-ultra-550b-a55b
+export NVIDIA_API_KEY=...
+```
+
 The tests run on Python 3.12 and 3.13; the Docker image uses 3.12. In PowerShell, write `$env:DESK_LLM = "replay"; python -m desk serve --data data`; the setting
 lasts until the window closes or `Remove-Item Env:DESK_LLM`.
 
@@ -392,6 +400,12 @@ hash in `replay/llm_cache.jsonl.gz`, so re-runs only call for what changed, and 
 without a key. `outputs/run_meta.json` records calls, cache hits and tokens. The free tier bills nothing; its `usd`
 figure is an estimate at Google's list prices. A model without a price is counted in `unpriced_calls`, and `DESK_PRICES`
 can give it one. The saved Dec 9 run is older: only one model had a price then, so its `usd` is too low.
+
+For an open-weight judge, set `DESK_STRONG_MODEL` to a name containing `/` (except names starting with `models/`)
+and supply `NVIDIA_API_KEY`. The OpenAI-compatible endpoint defaults to NVIDIA NIM at
+`https://integrate.api.nvidia.com/v1` (`DESK_OPEN_BASE_URL`). The judge defaults to 30 calls a minute there
+(`DESK_STRONG_RPM`). Gemini Flash-Lite still handles the other agents and stands in for the judge.
+NVIDIA's free endpoint has no list price for Nemotron, so its calls count towards `unpriced_calls`.
 
 ### Voice: Gnani (sponsor)
 
