@@ -154,6 +154,11 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.
 - **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
   models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
+- **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
+  waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
+  15 companies, same claims, one run per prompt): 54 calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
+  accepted instead of 27 of 30. No time was saved (307 s instead of 260 s in all, median 35 s instead of 39 s per company), with calls hanging up to 150 s in both
+  runs. One run each does not show whether findings are lost, and the full desk has not been run live with it yet.
 - **Not shown:** that the strong model judges better. There is no outcome data for that yet.
 
 ## Status and data

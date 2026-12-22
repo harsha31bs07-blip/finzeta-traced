@@ -25,6 +25,7 @@ from .verify import check_claim
 
 NAME = "Forensic skeptic"
 MAX_TOOL_CALLS = 6
+MAX_FIRST_CALLS = 4  # searches the skeptic is asked to send at once, which leaves two calls to check quotes
 MAX_FINDINGS = 3
 FIRST_ID = 9  # the research agent uses C1 to C8
 HITS = 3  # passages returned per search
@@ -185,8 +186,10 @@ def investigate(llm: LLM, company: str, claims: list[Claim], tools: Toolbox) -> 
             f"Company {company}. The research agent read a small part of the documents and reported:\n"
             f"{_tagged('desk_claims', claim_table(claims))}\n\n"
             "Use the tools to look for material red flags it missed or understated. You have "
-            f"{MAX_TOOL_CALLS} tool calls. Check a finding with verify_quote before you rely on it. Stop early when "
-            "the searches show nothing new."
+            f"{MAX_TOOL_CALLS} tool calls and should need two messages, because every message waits in a queue: put "
+            f"all the searches and metrics you want, up to {MAX_FIRST_CALLS}, in the first message, then every "
+            "verify_quote check in the second. Check a finding with verify_quote before you rely on it. Stop early "
+            "when the searches show nothing new."
         )
         contents = [types.Content(role="user", parts=[types.Part(text=ask)])]
         model = FAST_MODEL
