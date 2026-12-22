@@ -4,7 +4,7 @@
 those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
 answers its model gave, and the daily quota was gone after five minutes. With that quota
 reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on four later days; on the days of the 2 and the 1, Google was overloaded.
-With the judge on an open-weight model at another provider, all 15 came from it.
+In one run with the judge on an open-weight model at another provider, all 15 came from it.
 [Repeat the finding](#repeat-the-finding-without-a-key) or [see a whole trace](#see-a-trace-without-any-key), both without a key.
 
 FinZeta researches Indian companies, lets agents with different views argue over verified claims, and builds a risk-managed
@@ -158,8 +158,9 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
 - **Dec 20 is the first run with those limits.** Two calls got a 503 and one was dropped at 150 s; two verdicts went to a Lite
   model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.
 - **Dec 22 does show it: they do not save the judge.** Google was overloaded again, and its own model gave 1 of 15 verdicts, although no other agent
-  used it and the daily quota was not spent. The limits only shortened the longest judge span, from 370 s on Dec 19 to 224 s.
-- **A supply of its own does.** Half an hour later the judge ran on the open-weight Nemotron 3 Ultra at NVIDIA's free endpoint and gave all 15 verdicts:
+  used it and the daily quota was not spent. The longest judge span was 224 s, against 370 s on Dec 19. The limits also have a cost: 14 verdicts went to a
+  Lite model after only 13 failed calls, so at least one never reached the judge's model.
+- **In one run, a supply of its own did.** Half an hour later the judge ran on the open-weight Nemotron 3 Ultra at NVIDIA's free endpoint and gave all 15 verdicts:
 
   | Dec 22, same 15 companies | Judge on Gemini, 15:00 | Judge on Nemotron, 15:31 |
   |---|---|---|
@@ -169,16 +170,17 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   | Average judge span, waits included | 102.6 s | 26.7 s |
   | Whole run | 1,089 s | 776 s |
 
-  One run each. Nemotron is less steady: asked the same 50 judge prompts six times, it disagreed with itself in 24% of comparisons, the two Lite
-  models (three times each) in 1 to 3%. A majority of three votes lowered that to 14%. So it is an option (see [Models and cost](#models-and-cost)), not the default.
+  One run each, and Google was a little less busy in the second. Nemotron is less steady than the Lite models: asked the same 50 judge prompts six times, it
+  disagreed with itself in 24% of pairs, the two Lite models (three times each) in 1 to 3%, and with each other in 16%. How steady the Gemini judge is was not
+  measured. A majority of three votes lowered the 24% to 14%. So it is an option (see [Models and cost](#models-and-cost)), not the default.
 - **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
   models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
 - **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
   waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
   15 companies, same claims, one run per prompt): 54 calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
-  accepted instead of 27 of 30. No time was saved.
-  In the two full runs of Dec 22 the search needed 51 and 50 calls instead of the 99 of Dec 20, and 28 of 34 and 30 of 38 findings were accepted; the four
-  older runs had 21 to 29 accepted. So there is no sign that findings are lost.
+  accepted instead of 27 of 30. The times cannot be compared, because failed calls took a large part of both runs.
+  In the two full runs of Dec 22 the search needed 51 and 50 calls, the four older runs 89 to 99, and 28 of 34 and 30 of 38 findings were accepted; the
+  older runs had 21 to 29 accepted. So the full runs show no loss, and the test above had three fewer: one run each cannot settle it.
 - **Not shown:** that any of these models judges better than another. There is no outcome data for that yet.
 
 ## Status and data

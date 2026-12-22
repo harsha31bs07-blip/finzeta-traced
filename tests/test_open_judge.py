@@ -56,9 +56,12 @@ def network(monkeypatch, tmp_path):
             return httpx.Response(api.failure, json={"error": {"message": f"refused {KEY}"}})
         verdict = fake_llm(MODEL, "", body["messages"][1]["content"], agents.JudgeOut)
         message = {"role": "assistant", "content": json.dumps(verdict)}
-        finish = "length" if len(api.calls) == 1 and api.failure == "length" else "stop"
-        if len(api.calls) == 1 and api.failure == "empty":
+        first = api.failure if len(api.calls) == 1 else None
+        finish = first if first in ("length", "content_filter") else "stop"
+        if first == "empty":
             message["content"] = None
+        if first == "refusal":
+            message["refusal"] = "I cannot help with that"
         return httpx.Response(
             200,
             json={
@@ -119,11 +122,11 @@ def test_open_failure_uses_lite(open_model, network, tmp_path, capture, failure,
     assert forecast.judge_model in llm.STAND_INS and forecast.judge_stand_in is True
 
 
-@pytest.mark.parametrize("failure", ["length", "empty"])
-def test_incomplete_verdict_retries_without_gemini_key(open_model, network, tmp_path, monkeypatch, failure):
+@pytest.mark.parametrize("failure", ["length", "content_filter", "refusal", "empty"])
+def test_unusable_verdict_retries_without_gemini_key(open_model, network, tmp_path, monkeypatch, failure):
     monkeypatch.delenv("GEMINI_API_KEY")
     monkeypatch.setenv("DESK_OPEN_BASE_URL", "https://example.org/v1")
-    network.failure = failure  # even valid JSON is incomplete if the finish reason is length
+    network.failure = failure  # the JSON is valid in all but the empty answer, and still not a verdict
     gateway = llm.LLM(mode="live", cache_path=tmp_path / "answers.gz")
     _, used = gateway.json_and_model("judge", "ask", agents.JudgeOut, strong=True)
     assert used == MODEL and len(network.calls) == 2
@@ -164,3 +167,15 @@ def test_judge_pace_at_import(monkeypatch, model, rpm, expected):
         monkeypatch.setenv("DESK_STRONG_RPM", rpm)
     code = "from desk import llm; print(llm._Limiter(13)._gap(llm.STRONG_MODEL))"
     assert float(subprocess.check_output([sys.executable, "-c", code])) == 60 / expected
+
+
+def test_demos_stay_offline_when_the_shell_picks_an_open_judge(monkeypatch):
+    monkeypatch.setenv("DESK_STRONG_MODEL", MODEL)
+    code = "import tests; from desk import llm; print(llm.STRONG_MODEL, *sorted(llm.STAND_INS))"
+    names = subprocess.check_output([sys.executable, "-c", code], text=True).split()
+    assert names == ["gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+
+
+def test_a_stand_in_is_known_by_its_full_name_too():
+    assert llm.is_stand_in("gemini-3.1-flash-lite") and llm.is_stand_in("models/gemini-3.1-flash-lite")
+    assert not llm.is_stand_in("gemini-3.6-flash")

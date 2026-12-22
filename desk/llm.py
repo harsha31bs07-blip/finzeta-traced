@@ -451,8 +451,9 @@ class LLM:
             )
             with tracing.span(f"parse {schema.__name__}", "desk.parse"):
                 choice = response.choices[0]
-                if not choice.message.content or choice.finish_reason == "length":
-                    raise ValueError("the model returned an empty or incomplete answer")
+                cut = choice.finish_reason in ("length", "content_filter")
+                if cut or choice.message.refusal or not choice.message.content:
+                    raise ValueError("the model returned a refused, empty or incomplete answer")
                 data = json.loads(choice.message.content)
                 schema.model_validate(data)
             usage = response.usage
@@ -503,7 +504,7 @@ class LLM:
 
 def is_stand_in(used: str) -> bool:
     """Whether a verdict came from one of the models that step in for the judge's own."""
-    return used in STAND_INS
+    return used.removeprefix("models/") in STAND_INS
 
 
 def _served(r: types.GenerateContentResponse, model: str) -> str:
