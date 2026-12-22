@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import guard, tracing
-from .llm import LLM, passage_block
+from .llm import LLM, is_stand_in, passage_block
 from .schemas import (
     Citation,
     Claim,
@@ -186,7 +186,7 @@ def judge(
     metrics: list[Metric],
     views: list[View],
     tier_of: dict[str, int],
-) -> tuple[JudgeOut, float]:
+) -> tuple[JudgeOut, float, str]:
     """Ask the judge to weigh the debate; return its decision and the logit adjustment its valid claims allow."""
     debate_txt = "\n\n".join(f"{v.agent} ({v.stance}): {v.argument}\nChallenge {v.challenge}" for v in views)
     system = (
@@ -203,8 +203,9 @@ def judge(
         "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
     )
     with tracing.agent("Judge", company):
-        j = llm.json(system, prompt, JudgeOut, strong=True)
+        j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
         tracing.note(lean=j.lean, strength=j.strength, decisive_claims=len(j.decisive_claim_ids))
+        tracing.note(stand_in=is_stand_in(used))
     # Preserve the original probability supplied to the cached explanation prompt.
     valid = [
         cid
@@ -213,7 +214,7 @@ def judge(
     ]
     sign = {"raise": 1, "keep": 0, "lower": -1}[j.lean]
     adj = sign * min(j.strength, 2) * STEP if valid else 0.0
-    return j, adj
+    return j, adj, used
 
 
 def adjustment_gate(

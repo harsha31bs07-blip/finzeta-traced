@@ -147,7 +147,7 @@ def analyse(run: str, folder: Path, patch: pytest.MonkeyPatch) -> None:
     for name in ("DESK_RPM", "DESK_WARM_CACHE", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         patch.delenv(name, raising=False)
     gateway = llm.LLM(mode="live", cache_path=folder / "answers.gz")
-    http = httpx.Client(transport=httpx.MockTransport(FreeTier(clock)))
+    http = httpx.Client(transport=httpx.MockTransport(FreeTier(clock)), event_hooks=tracing.HTTP_HOOKS)
     gateway._client = genai.Client(api_key="no-key", http_options=genai.types.HttpOptions(httpx_client=http))
     desk = pipeline.Desk(market(sectors=COMPANIES), gateway, workers=WORKERS, investigate=True)
     desk.run_all(list(COMPANIES), emit=lambda msg: None)

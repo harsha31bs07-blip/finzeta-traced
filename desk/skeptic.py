@@ -146,7 +146,7 @@ class Toolbox:
         c = check_claim(draft, self.store, self.screening, self.metrics)
         return {"verified": c.verified, "reason": c.failure}
 
-    def call(self, name: str, arguments: dict) -> dict:
+    def call(self, name: str, arguments: dict, call_id: str | None = None) -> dict:
         """Run one tool call from the model inside a tool span; a bad call is answered, not raised."""
         known = {
             "find_passage": (_FindPassage, self.find_passage),
@@ -155,7 +155,7 @@ class Toolbox:
         }
         about = next((t["description"] for t in TOOLS if t["name"] == name), "")
         repeated = any(x["tool"] == name and x["arguments"] == arguments for x in self.log)
-        with tracing.tool(name, about, arguments) as span:
+        with tracing.tool(name, about, arguments, call_id) as span:
             try:
                 schema, run = known[name]
                 result = run(**schema.model_validate(arguments).model_dump())
@@ -203,7 +203,7 @@ def investigate(llm: LLM, company: str, claims: list[Claim], tools: Toolbox) -> 
             replies = []
             for c in calls:
                 if len(tools.log) < MAX_TOOL_CALLS:
-                    result = tools.call(c.name or "", dict(c.args or {}))
+                    result = tools.call(c.name or "", dict(c.args or {}), c.id)
                 else:
                     result = {"error": "no tool calls left"}
                 replies.append(

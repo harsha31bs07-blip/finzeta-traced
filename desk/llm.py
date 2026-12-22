@@ -266,16 +266,24 @@ class LLM:
                     raise RuntimeError("GEMINI_API_KEY is not set (or run with DESK_LLM=replay)")
                 if re.search(r"[^!-~]", self._api_key):  # the HTTP client would quote the whole key in its error
                     raise RuntimeError("GEMINI_API_KEY has a space, line break or other odd character inside")
-                options = types.HttpOptions(timeout=int(CALL_TIMEOUT * 1000))
+                options = types.HttpOptions(
+                    timeout=int(CALL_TIMEOUT * 1000), client_args={"event_hooks": tracing.HTTP_HOOKS}
+                )
                 self._client = genai.Client(api_key=self._api_key, http_options=options)
             return self._client
 
     def json(self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2) -> T:
         """Return the model's answer as a validated schema object, from the cache when possible."""
+        return self.json_and_model(system, prompt, schema, strong, temperature)[0]
+
+    def json_and_model(
+        self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2
+    ) -> tuple[T, str]:
+        """Return the answer as `json` does, with the name of the model that wrote it."""
         model = STRONG_MODEL if strong else FAST_MODEL
         system = system + "\n\n" + UNTRUSTED_RULE
         if self.fake is not None:
-            return schema.model_validate(self.fake(model, system, prompt, schema))
+            return schema.model_validate(self.fake(model, system, prompt, schema)), model
         key = self._key(model, system, prompt, schema, temperature)
         with self.lock:
             hit = self.cache.get(key)
@@ -284,13 +292,13 @@ class LLM:
             self.usage["cache_hits"] += 1
             self._answered(schema.__name__, hit["model"])
             tracing.note(model_used=hit["model"])
-            return schema.model_validate(hit["out"])
+            return schema.model_validate(hit["out"]), hit["model"]
         if self.mode == "replay":
             raise ReplayMissError(f"no cached answer for this {schema.__name__} request")
         out, tin, tout, used = self._call(model, system, prompt, schema, temperature)
         tracing.note(model_used=used)
         self._record(key, used, schema.__name__, out, tin, tout)
-        return schema.model_validate(out)
+        return schema.model_validate(out), used
 
     def turn(self, model: str, system: str, contents: list[types.Content], tools: list[dict]) -> tuple[dict, str]:
         """Return the model's next message in a tool conversation, as JSON data, and the model that wrote it."""
@@ -418,6 +426,11 @@ class LLM:
     def _generate(self, model: str, contents: str | list[types.Content], cfg: types.GenerateContentConfig):
         """Call the API; _retry has already waited for a dispatch slot."""
         return self.client().models.generate_content(model=model, contents=contents, config=cfg)
+
+
+def is_stand_in(used: str) -> bool:
+    """Whether a verdict came from one of the models that step in for the judge's own."""
+    return used in FALLBACKS[STRONG_MODEL]
 
 
 def _served(r: types.GenerateContentResponse, model: str) -> str:

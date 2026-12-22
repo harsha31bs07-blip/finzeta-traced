@@ -441,6 +441,23 @@ def test_feed_verdict_names_the_real_reason_for_every_held_or_failed_item():
     assert "Not checked against the record: unanimously." in out["reflected"]  # shown beside the verdict
 
 
+def test_the_page_says_when_a_stand_in_made_the_call():
+    script = """
+    const esc = (s) => String(s);
+    HELPERS
+    const own = { judge_model: "gemini-3.6-flash", judge_stand_in: false };
+    const lite = { judge_model: "gemini-3.1-flash-lite", judge_stand_in: true };
+    const old = { judge_model: "" };
+    console.log(JSON.stringify({ own: ruledBy(own), lite: ruledBy(lite), old: ruledBy(old),
+      some: standInNote([own, lite, old]), none: standInNote([own]), unknown: standInNote([old]) }));
+    """.replace("HELPERS", _js_functions("ruledBy", "standInNote"))
+    out = _node(script)
+    assert "Stand-in" in out["lite"] and "gemini-3.1-flash-lite made this call" in out["lite"]
+    assert "the judge's own model, gemini-3.6-flash" in out["own"] and "Stand-in" not in out["own"]
+    assert out["old"] == out["none"] == out["unknown"] == ""  # a forecast that does not know claims nothing
+    assert "1 of the 2 calls" in out["some"]
+
+
 def test_feed_already_reflected_lines_do_not_name_the_rbi_for_a_company_filing():
     feed = JS.split("const FEED_INDIC", 1)[1].split("// Language switch", 1)[0]
     lines = [line for line in feed.splitlines() if '"already reflected"' in line]

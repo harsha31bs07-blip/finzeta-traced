@@ -78,6 +78,8 @@ def _forecast_rows(results: dict[str, CompanyResult], weights) -> list[dict]:
                 "p_base": f.p_base,
                 "adj": f.adjustment,
                 "adjustment_reason": getattr(f, "adjustment_reason", ""),
+                "judge_model": getattr(f, "judge_model", ""),
+                "judge_stand_in": getattr(f, "judge_stand_in", False),
                 "direction": f.direction,
                 "weight": float(weights.get(c, 0.0)),
                 "headline": r.explanation.get("headline", ""),

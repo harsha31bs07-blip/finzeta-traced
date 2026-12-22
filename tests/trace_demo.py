@@ -24,6 +24,8 @@ def line(span: dict) -> str:
     """Describe one span: its name, whether it failed, and its tokens or tool result."""
     a = fixture.attrs(span)
     text = span["name"] + ("  ERROR" if span["status"] == "error" else "")
+    if span["status"] == "error" and "error.type" in a:
+        text += f" {a['error.type']}"
     if "gen_ai.usage.input_tokens" in a:
         text += f"  tokens {a['gen_ai.usage.input_tokens']} in, {a['gen_ai.usage.output_tokens']} out"
     if a.get("finzeta.fallback"):

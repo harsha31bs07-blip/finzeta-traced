@@ -32,7 +32,7 @@ from .live import (
     spell_points,
     verify_official,
 )
-from .llm import FAST_MODEL, LLM, STRONG_MODEL, ReplayMissError
+from .llm import FAST_MODEL, LLM, STRONG_MODEL, ReplayMissError, is_stand_in
 from .schemas import Claim, DocStatus, Document, Forecast, Kind, Passage
 from .sources import HIKES_2022_23
 from .sources.rbi import repo_decision
@@ -75,6 +75,8 @@ class DeskForecast(Forecast):
 
     adjustment_cap: float = 0.0
     adjustment_reason: str = "No judge decision available"
+    judge_model: str = ""  # the model that wrote the verdict; empty in forecasts saved before Dec 22 2026
+    judge_stand_in: bool = False  # it was not the judge's own model
 
 
 def _warm(fn: Callable, *args):
@@ -252,7 +254,7 @@ class Desk:
             tier_of = {
                 c.claim_id: min((self.store.docs[x.doc_id].tier for x in c.citations), default=1) for c in verified
             }
-            j, prompt_adj = agents.judge(
+            j, prompt_adj, judge_model = agents.judge(
                 self.llm, company, float(row.p_base), float(row.base_rate), verified, mets, views, tier_of
             )
             explanation_inputs = (
@@ -275,6 +277,8 @@ class Desk:
                     "adjustment": adj,
                     "adjustment_cap": cap,
                     "adjustment_reason": reason,
+                    "judge_model": judge_model,
+                    "judge_stand_in": is_stand_in(judge_model),
                     "direction": "outperform" if p_final >= EVEN_ODDS else "underperform",
                     "thesis": display(j.thesis),
                     "decisive_claim_ids": decisive,
@@ -287,7 +291,8 @@ class Desk:
                 }
             )
             tracing.note(p_base=round(float(row.p_base), 4), p_final=round(p_final, 4), adjustment=adj, lean=j.lean)
-            emit(f"{company}: judge {j.lean} ({adj:+.2f} logit) -> {p_final:.0%}")
+            by = f"stand-in judge {judge_model}" if is_stand_in(judge_model) else "judge"
+            emit(f"{company}: {by} {j.lean} ({adj:+.2f} logit) -> {p_final:.0%}")
             res = CompanyResult(company, key, claims, fc, dropped_text=dropped, explanation_inputs=explanation_inputs)
         except Exception as e:
             sentry_sdk.capture_exception(e)
@@ -1022,6 +1027,8 @@ class Desk:
                     "agent_adjustment_logit": f.adjustment,
                     "weight": round(float(self.weights.get(c, 0.0)), 4),
                     "decisive_claims": " ".join(f.decisive_claim_ids),
+                    "judge_model": f.judge_model,
+                    "judge_stand_in": f.judge_stand_in,
                     "thesis": f.thesis,
                 }
             )

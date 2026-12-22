@@ -109,8 +109,8 @@ no model calls and no token data.
 | Span | From | What it answers |
 |---|---|---|
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
-| `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`) |
-| `chat <model>` | Sentry's Google GenAI integration | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback` |
+| `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`); for a verdict also `finzeta.stand_in` |
+| `chat <model>` | Sentry's Google GenAI integration | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback`; for a failed call `error.type`: the HTTP status, `429_per_day` for a spent daily quota, `no_response` for a call that was cut or hung up |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
 | `check citations` | `desk/pipeline.py` | claims kept and dropped by the deterministic checks |
@@ -123,6 +123,9 @@ numbers, API keys, local folders and the command line; web visitors are not trac
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
 `finzeta.model_used`: one span per accepted verdict. Add
 `finzeta.cache_hit:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag.
+
+The reader of a forecast sees the same thing: the web app and `forecasts.csv` name the model that ruled and say when it was a stand-in.
+`finzeta.stand_in` and `error.type` were added on Dec 22, after the four runs below, so those traces do not have them.
 
 Google serves the judge's model under two
 names with one shared quota, `gemini-3.5-flash` and `gemini-3.6-flash`; count both as the judge's own model.

@@ -218,9 +218,9 @@ function renderForecasts() {
     const tr = e.target.closest("tr[data-c]");
     if (tr) companySelection = openCompany(tr.dataset.c);
   };
-  $("#forecast-plain").textContent = changed.length
+  $("#forecast-plain").textContent = (changed.length
     ? `The agents changed ${changed.length} of ${rows.length} forecasts; the rest keep the statistical estimate.`
-    : `All ${rows.length} forecasts keep the statistical estimate.`;
+    : `All ${rows.length} forecasts keep the statistical estimate.`) + standInNote(rows);
   $("#forecast-note").textContent = forecastNote(rows.filter((f) => f.adj));
   $("#forecasts").closest("section").setAttribute("aria-busy", "false");
   const moved = new Map(changed.map((f) => [f.company, f]));
@@ -482,6 +482,17 @@ function bindIndicSwitch(root, show) {
 }
 
 // A trigger or objection the judge left empty is filled by the desk from its own numbers; say so.
+// Which model wrote the verdict. Forecasts saved before Dec 22 2026 do not say.
+function ruledBy(f) {
+  if (!f.judge_model) return "";
+  return f.judge_stand_in
+    ? `<p class="sub"><span class="pill warn">Stand-in</span> ${esc(f.judge_model)} made this call: the judge's own model was not available. Another model can decide differently.</p>`
+    : `<p class="sub">Decided by the judge's own model, ${esc(f.judge_model)}.</p>`;
+}
+function standInNote(rows) {
+  const known = rows.filter((f) => f.judge_model), n = known.filter((f) => f.judge_stand_in).length;
+  return n ? ` A stand-in model made ${n} of the ${known.length} calls: the judge's own model was not available.` : "";
+}
 const computedNote = (f, field) => (f.computed || []).includes(field) ? ' <span class="sub">(computed by the desk, not written by the judge)</span>' : "";
 
 // Shareable links: #c=TRENT opens that company; Back and Forward follow what the reader opened and closed.
@@ -617,7 +628,7 @@ function companyHtml(d, c) {
       <div class="views">${f.views.map((v) => `<div class="view"><div class="who">${esc(v.agent)}
         <span class="pill ${v.stance === "up" ? "ok" : v.stance === "down" ? "bad" : ""}">${esc(v.stance)}</span></div>
         <p>${withCites(v.argument)}</p>${v.challenge ? `<div class="challenge">Challenge ${withCites(v.challenge)}</div>` : ""}</div>`).join("")}</div></details>
-      <h3>Judge</h3><p>${withCites(f.thesis)}</p>
+      <h3>Judge</h3>${ruledBy(f)}<p>${withCites(f.thesis)}</p>
       <dl class="kv"><dt>Strongest objection</dt><dd>${withCites(f.strongest_objection) || "<span class='sub'>No objection backed by a verified claim.</span>"}${computedNote(f, "strongest_objection")}</dd>
         <dt>What would change the call</dt><dd>${withCites(f.what_would_change) || "<span class='sub'>No trigger backed by a verified claim.</span>"}${computedNote(f, "what_would_change")}</dd>
         <dt>Decisive evidence</dt><dd>${withCites(f.decisive_claim_ids.map((id) => `[${id}]`).join(" ")) || "None"}</dd>

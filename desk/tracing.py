@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
+import httpx
 import sentry_sdk
 import sentry_sdk.ai
 from sentry_sdk.integrations.argv import ArgvIntegration
@@ -160,7 +161,7 @@ def attempt(number: int, requested: str, model: str) -> Iterator[None]:
 
 
 @contextmanager
-def tool(name: str, description: str, arguments: dict) -> Iterator[Any]:
+def tool(name: str, description: str, arguments: dict, call_id: str | None = None) -> Iterator[Any]:
     """Wrap one tool call; the caller sets the result on the yielded span."""
     attributes = {
         "sentry.op": "gen_ai.execute_tool",
@@ -168,9 +169,32 @@ def tool(name: str, description: str, arguments: dict) -> Iterator[Any]:
         "gen_ai.tool.name": name,
         "gen_ai.tool.description": description,
         "gen_ai.tool.call.arguments": json.dumps(arguments, default=str),
+        **({"gen_ai.tool.call.id": call_id} if call_id else {}),
     }
     with sentry_sdk.start_span(name=f"execute_tool {name}", attributes=attributes) as s:
         yield s
+
+
+def _call_started(_request: httpx.Request) -> None:
+    """Count the call as unanswered until an answer arrives: a timeout or a hang-up leaves this in place."""
+    sentry_sdk.get_current_scope().set_attribute("error.type", "no_response")
+
+
+def _call_answered(response: httpx.Response) -> None:
+    """Give a refused model call its cause. The SDK marks the call as failed, but does not say why.
+
+    The scope is the one `attempt` opened, so the cause reaches this call's spans and no others.
+    """
+    scope = sentry_sdk.get_current_scope()
+    if response.status_code < 400:
+        scope.remove_attribute("error.type")
+        return
+    response.read()  # the client reads it again from memory
+    spent = response.status_code == 429 and "PerDay" in response.text
+    scope.set_attribute("error.type", "429_per_day" if spent else str(response.status_code))
+
+
+HTTP_HOOKS = {"request": [_call_started], "response": [_call_answered]}  # for the Gemini client's HTTP requests
 
 
 def _named(attributes: dict[str, Any]) -> dict[str, Any]:

@@ -135,7 +135,7 @@ def trace_one_company(folder, monkeypatch):
         )
     )
     gateway = llm.LLM(mode="live", cache_path=folder / "answers.gz")
-    http = httpx.Client(transport=httpx.MockTransport(Gemini()))
+    http = httpx.Client(transport=httpx.MockTransport(Gemini()), event_hooks=tracing.HTTP_HOOKS)
     gateway._client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
     desk = Desk(m, gateway, workers=2, investigate=True)
     desk.run_all(["S01"], emit=lambda msg: None)
@@ -160,6 +160,8 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
 
     # every refused call is on the strong model, and the judge that asked for it was answered by another one
     assert {s["gen_ai.request.model"] for s in chats if s["status"] == "error"} == {llm.STRONG_MODEL}
+    assert {s.get("error.type") for s in chats if s["status"] == "error"} == {"429"}
+    assert not any("error.type" in s for s in chats if s["status"] == "ok")
     judge = [s for s in chats if s["gen_ai.agent.name"] == "Judge"]
     assert judge[-1]["status"] == "ok"
     assert judge[-1]["finzeta.model_requested"] == llm.STRONG_MODEL
@@ -172,6 +174,10 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     assert verdict[0]["finzeta.model_requested"] == llm.STRONG_MODEL
     assert verdict[0]["finzeta.model_used"] == judge[-1]["gen_ai.request.model"]
     assert verdict[0]["finzeta.cache_hit"] is False
+    assert verdict[0]["finzeta.stand_in"] is True
+    # and the reader of the forecast is told the same
+    forecast = desk.results["S01"].forecast
+    assert forecast.judge_stand_in and forecast.judge_model == verdict[0]["finzeta.model_used"]
 
     # the broken answer cost tokens that the desk's own meter never counted
     seen = sum(s.get("gen_ai.usage.input_tokens", 0) for s in chats)
@@ -183,6 +189,7 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     assert [s["finzeta.tool_repeated"] for s in tools] == [False, False, True, False, False]
     assert [s["status"] for s in tools] == ["ok", "ok", "ok", "error", "ok"]
     assert tools[-1]["finzeta.quote_verified"] is True
+    assert [s["gen_ai.tool.call.id"] for s in tools] == ["10", "11", "20", "21", "30"]
     assert json.loads(tools[0]["gen_ai.tool.call.arguments"]) == {"query": "auditor resigned"}
     assert json.loads(tools[0]["gen_ai.tool.call.result"])["count"] == 1
     assert json.loads(tools[-1]["gen_ai.tool.call.result"])["verified"] is True
@@ -384,6 +391,43 @@ def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
     assert judge.count("ERROR") == 2 and f"[answers for {llm.STRONG_MODEL}]" in judge.splitlines()[-1]
 
 
+def test_a_failed_model_call_says_why(sentry, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "real-key")
+    per_day = "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+    answers = iter(
+        [
+            refuse("quota"),
+            refuse(per_day),
+            httpx.Response(503, json={}),
+            None,
+            reply([{"text": "ok"}], "gemini-3.6-flash"),
+        ]
+    )
+
+    def serve(request):
+        answer = next(answers)
+        if answer is None:
+            raise httpx.ReadTimeout("silent", request=request)
+        return answer
+
+    hooks = llm.LLM(mode="live").client()._api_client._httpx_client.event_hooks  # the live client carries them
+    assert hooks == {"request": tracing.HTTP_HOOKS["request"], "response": tracing.HTTP_HOOKS["response"]}
+    http = httpx.Client(transport=httpx.MockTransport(serve), event_hooks=hooks)
+    client = genai.Client(api_key="secret-key", http_options=genai.types.HttpOptions(httpx_client=http))
+    with tracing.agent("Judge", "S01"):
+        for number in range(1, 5):
+            with pytest.raises(Exception), tracing.attempt(number, "a", "a"):  # noqa: B017 - each has its own class
+                client.models.generate_content(model="gemini-3.5-flash", contents="ask")
+        with tracing.attempt(5, "a", "a"):
+            assert client.models.generate_content(model="gemini-3.5-flash", contents="ask").text == "ok"
+    sentry_sdk.flush()
+    chats = [(s["status"], attrs(s).get("error.type")) for s in sentry.spans if s["name"].startswith("chat")]
+    causes = ["429", "429_per_day", "503", "no_response"]
+    assert chats == [*(("error", cause) for cause in causes), ("ok", None)]
+    agent = next(attrs(s) for s in sentry.spans if s["name"] == "invoke_agent Judge")
+    assert "error.type" not in agent
+
+
 def test_a_verdict_names_the_model_that_answered_and_whether_it_was_cached(sentry, monkeypatch, tmp_path):
     skip_waits(monkeypatch)
 
@@ -404,6 +448,7 @@ def test_a_verdict_names_the_model_that_answered_and_whether_it_was_cached(sentr
     assert [s["gen_ai.response.model"] for s in chats] == ["gemini-3.6-flash"]  # the second verdict made no call
     assert [s["finzeta.cache_hit"] for s in judge] == [False, True]
     assert {s["finzeta.model_used"] for s in judge} == {"gemini-3.6-flash"}
+    assert not llm.is_stand_in("gemini-3.6-flash")  # a newer version of the judge's model is no stand-in
 
 
 def test_span_is_emptied_when_cleaning_fails(sentry, monkeypatch):
@@ -454,7 +499,7 @@ def test_trace_demo_prints_agents_models_tokens_and_tools(capsys):
     trace_demo.main([])
     out = capsys.readouterr().out
     assert "invoke_agent Judge" in out
-    assert f"chat {llm.STRONG_MODEL}  ERROR" in out  # the judge's model refuses, and a Lite model answers for it
+    assert f"chat {llm.STRONG_MODEL}  ERROR 429" in out  # the judge's model refuses, and a Lite model answers for it
     assert "tokens 100 in, 25 out" in out
     assert "execute_tool find_passage" in out and "[empty]" in out
 
