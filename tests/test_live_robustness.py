@@ -357,6 +357,19 @@ def paced(tmp_path, monkeypatch):
     return run
 
 
+def test_cost_meter_prices_every_model_and_counts_the_ones_it_cannot(paced, monkeypatch):
+    """The tokens of the Dec 20 run by answering model: Sentry's cost column said $0.284 where this meter said $0.11."""
+    monkeypatch.setitem(llm.PRICES, "gemini-3.6-flash", (0.75, 3.75))  # that day's price
+    paced.gateway._record("a", "gemini-3.5-flash-lite", "ViewOut", {}, 201_946, 20_325)
+    paced.gateway._record("b", "gemini-3.1-flash-lite", "ViewOut", {}, 198_387, 21_613)
+    paced.gateway._record("c", "gemini-3.6-flash", "JudgeOut", {}, 26_666, 18_820)
+    assert paced.gateway.usage["usd"] == pytest.approx(0.284, abs=0.0005)
+    assert paced.gateway.usage["unpriced_calls"] == 0
+
+    paced.gateway._record("d", "gemini-9-unknown", "JudgeOut", {}, 1_000, 1_000)
+    assert paced.gateway.usage["unpriced_calls"] == 1
+
+
 def test_judge_patience_is_one_budget_for_the_whole_verdict(paced):
     failures = {"gemini-3.5-flash-lite": 2, "gemini-3.1-flash-lite": 2}
 

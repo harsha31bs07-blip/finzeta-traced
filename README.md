@@ -152,6 +152,8 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.
 - **Dec 20 is the first run with those limits.** Two calls got a 503 and one was dropped at 150 s; two verdicts went to a Lite
   model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.
+- **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
+  models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
 - **Not shown:** that the strong model judges better. There is no outcome data for that yet.
 
 ## Status and data
@@ -380,8 +382,8 @@ gives up on a call that stays silent for 150 s. A new run counts in its `run_met
 the counts. Every call is cached by content
 hash in `replay/llm_cache.jsonl.gz`, so re-runs only call for what changed, and `DESK_LLM=replay` answers from the cache
 without a key. `outputs/run_meta.json` records calls, cache hits and tokens. The free tier bills nothing; its `usd`
-figure is an estimate at list prices (only Flash-Lite has a price set, other models count tokens at $0 until
-`DESK_PRICES` gives one).
+figure is an estimate at Google's list prices. A model without a price is counted in `unpriced_calls`, and `DESK_PRICES`
+can give it one. The saved Dec 9 run is older: only one model had a price then, so its `usd` is too low.
 
 ### Voice: Gnani (sponsor)
 

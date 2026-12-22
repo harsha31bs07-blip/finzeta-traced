@@ -107,7 +107,7 @@ async function load() {
   const moved = STATE.forecasts.filter((f) => f.adj).length;
   $("#meta").innerHTML = [`Data to <b>${esc(STATE.as_of)}</b>`, `<b>${STATE.forecasts.length}</b> NSE stocks`,
     `<b>${moved}</b> forecasts moved by the agents`, `<b>${STATE.blocked.length}</b> items refused`,
-    `${STATE.usage_saved ? "Saved batch run: " : ""}<b>${STATE.usage.calls}</b> model calls, ${STATE.usage.cache_hits} cached, $${STATE.usage.usd.toFixed(3)}`]
+    `${STATE.usage_saved ? "Saved batch run: " : ""}<b>${STATE.usage.calls}</b> model calls, ${STATE.usage.cache_hits} cached, $${STATE.usage.usd.toFixed(3)}${STATE.usage.unpriced_calls ? ` without ${STATE.usage.unpriced_calls} calls that have no price` : ""}`]
     .map((x) => `<span>${x}</span>`).join("");
   $("#target").textContent = `Event: ${STATE.target}`;
   tally($('[data-tally="companies"]'), STATE.forecasts.length);

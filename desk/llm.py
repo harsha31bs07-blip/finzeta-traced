@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
+from datetime import date
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, TypeVar
@@ -56,10 +57,13 @@ OVERLOAD_REST = 60.0  # seconds that model rests after an overload, for every ve
 CALL_TIMEOUT = 150.0  # the slowest good answer took 140 s; without a limit, calls hung for 270 s
 MAX_WAIT = 600.0  # a longer wait means a spent daily quota, not pacing
 DAILY_PENALTY = 3600.0  # least time off for a model whose daily quota is spent, when the API gives no or a short hint
-# USD per 1M tokens (input, output). Override with DESK_PRICES='{"model": [in, out]}'.
-# List prices found for Flash-Lite only (ai.google.dev via aggregators, Dec 2026);
-# other models count tokens at $0 until set.
-PRICES = {"gemini-3.5-flash-lite": (0.30, 2.50)}
+# Google's list prices in USD per 1M tokens (input, output), read Dec 22 2026 at ai.google.dev/gemini-api/docs/pricing.
+# Override with DESK_PRICES='{"model": [in, out]}'. A model without a price is counted in usage["unpriced_calls"].
+PRICES = {
+    "gemini-3.5-flash-lite": (0.30, 2.50),
+    "gemini-3.1-flash-lite": (0.25, 1.50),
+    "gemini-3.6-flash": (0.75, 3.75) if date.today() <= date(2026, 12, 31) else (1.50, 7.50),  # half price until then
+}
 PRICES.update({k: tuple(v) for k, v in json.loads(os.environ.get("DESK_PRICES", "{}")).items()})
 DEFAULT_CACHE = Path(
     os.environ.get("DESK_CACHE", Path(__file__).resolve().parent.parent / "replay" / "llm_cache.jsonl.gz")
@@ -222,7 +226,14 @@ class LLM:
         self.cache_path = Path(cache_path) if cache_path else DEFAULT_CACHE
         self.cache: dict[str, dict] = {}
         self.lock = threading.Lock()
-        self.usage = {"calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0, "usd": 0.0}
+        self.usage = {
+            "calls": 0,
+            "cache_hits": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "usd": 0.0,
+            "unpriced_calls": 0,  # above zero, `usd` is too low
+        }
         self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
         self._api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
@@ -320,6 +331,7 @@ class LLM:
                 f.write(json.dumps(rec) + "\n")
             pin, pout = PRICES.get(used, (0.0, 0.0))
             self.usage["calls"] += 1
+            self.usage["unpriced_calls"] += used not in PRICES
             self.usage["input_tokens"] += tin
             self.usage["output_tokens"] += tout
             self.usage["usd"] += (tin * pin + tout * pout) / 1e6
