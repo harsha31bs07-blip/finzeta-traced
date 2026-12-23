@@ -554,7 +554,8 @@ function scorecardHtml(d, c) {
   const cap = f.adjustment_cap || 0;
   const evidence = cap >= 0.3 ? ["ok", "Strong", "A material claim from an official (tier-1) document."]
     : cap > 0 ? ["warn", "Moderate", f.adjustment_reason || "Minor or news-only support."]
-      : ["", "None", "No verified evidence could move the statistical estimate."];
+      : f.verdict && f.verdict !== "agreed" ? ["warn", "Not used", f.adjustment_reason + "."]
+        : ["", "None", "No verified evidence could move the statistical estimate."];
   const tile = (cls, k, v, dsc) => `<li class="${cls}"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${esc(dsc)}</span></li>`;
   return `<ul class="scorecard" aria-label="Scorecard for ${esc(nm(c))}">
     ${tile(f.p_final > f.p_base ? "ok" : f.p_final < f.p_base ? "bad" : "", "After the debate",

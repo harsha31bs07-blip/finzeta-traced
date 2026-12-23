@@ -193,6 +193,11 @@ class Signatures(BaseModel):
             self.verdict == "disagreed" and "keep" not in (self.sign_1_lean, self.sign_2_lean)
         )
 
+    @property
+    def why_unmoved(self) -> str:
+        """Why the odds may not move, when the votes themselves are the reason."""
+        return {"disagreed": "The two judges disagreed", "one answer": "Only one judge answered"}.get(self.verdict, "")
+
 
 def combine_verdicts(first: JudgeOut | None, second: JudgeOut | None) -> tuple[JudgeOut, str]:
     """Require matching leans and take the weaker of the two signatures."""

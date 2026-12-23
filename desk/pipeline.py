@@ -278,6 +278,8 @@ class Desk:
                 j.thesis if computed else agents.prompt_thesis(j.thesis, verified, mets),
             )
             adj, cap, reason, decisive = agents.adjustment_gate(j, verified, self.store.docs, screening)
+            if votes and votes.why_unmoved:
+                reason = votes.why_unmoved
             p_final = agents.adjust(float(row.p_base), adj)
             dropped: list[str] = []
 

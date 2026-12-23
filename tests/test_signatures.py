@@ -95,6 +95,9 @@ def test_two_votes_on_one_trace(two, monkeypatch, capture, tmp_path, a, b, state
     assert f.adjustment == (-agents.STEP if state == "agreed" else 0)
     assert (f.p_final == f.p_base) == (state != "agreed")
     assert not f.judge_stand_in and not f.judge_model and f.thesis
+    why = {"disagreed": "The two judges disagreed", "one answer": "Only one judge answered"}
+    assert f.adjustment_reason == why.get(state, f.adjustment_reason) and (state == "agreed" or f.adjustment_cap == 0)
+    assert state != "agreed" or f.adjustment_reason not in why.values()
     assert all(body == requests[0] for body in requests)
 
     sentry_sdk.flush()
