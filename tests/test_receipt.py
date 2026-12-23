@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi.datastructures import State
 from fastapi.testclient import TestClient
 
 from desk import app, receipt
@@ -32,7 +33,8 @@ def client(monkeypatch, tmp_path):
         judge_model="flash",
     )
     monkeypatch.setattr(app, "DESK", None)
-    monkeypatch.setattr(app.app.state, "saved", ({}, {"S01": SimpleNamespace(forecast=forecast)}))
+    saved = ({}, {"S01": SimpleNamespace(forecast=forecast)})
+    monkeypatch.setattr(app.app, "state", State({"saved": saved, "refreshing": False}))
     monkeypatch.setenv("SENTRY_ORG", "desk")
     monkeypatch.setenv("SENTRY_PROJECT", "123")
     monkeypatch.setenv("SENTRY_AUTH_TOKEN", TOKEN)
