@@ -109,8 +109,28 @@ def test_repetitions_and_exact_models(monkeypatch, network, capsys):
     assert len(network.calls) == 2 and "incomplete" not in capsys.readouterr().out
     # The fake endpoint always answers as Nemotron, even when a different judge was requested.
     trial.run(["other/model"], 1, 1)
-    assert "incomplete (0/1 answered)" in capsys.readouterr().out
-    assert [json.loads(r.content)["model"] for _, r in network.calls[2:]] == ["other/model"] * 4
+    out = capsys.readouterr().out
+    assert "incomplete (0/1 answered)" in out and f"Asked other/model but {model} answered" in out
+    assert [json.loads(r.content)["model"] for _, r in network.calls[2:]] == ["other/model"]
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+def test_a_refused_model_stops_at_once_and_says_why(monkeypatch, network, capsys, status):
+    monkeypatch.setenv("DESK_LLM", "live")
+    monkeypatch.setenv("NVIDIA_API_KEY", test_open_judge.KEY)
+    network.failure = status
+    trial.run(["wrong/name"], 2, 1)
+    out = capsys.readouterr().out
+    assert len(network.calls) == 1
+    assert "incomplete (0/180 answered)" in out and f"stopped: {status} " in out and "refused [key]" in out
+    assert test_open_judge.KEY not in out
+
+
+def test_without_a_key_it_names_the_saved_verdicts(monkeypatch, capsys):
+    monkeypatch.setenv("DESK_LLM", "live")
+    trial.run([llm.SIGNERS[0]], 1, 1)
+    out = capsys.readouterr().out
+    assert "GEMINI_API_KEY is not set" in out and "trial --recorded" in out and "DESK_LLM" not in out
 
 
 def test_defaults_in_replay(capsys):

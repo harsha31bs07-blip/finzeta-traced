@@ -204,6 +204,10 @@ class QuotaExhaustedError(RuntimeError):
     """Raised instead of sleeping longer than the caller allows, for example until a daily quota resets."""
 
 
+class RefusedError(RuntimeError):
+    """Asking this exact model again would fail the same way: a wrong name or key, or another model answers for it."""
+
+
 def _retry_after(message: str) -> float | None:
     """Seconds in an API hint such as "retry in 37.2s" or "retry in 23h6m16.8s"; None without a hint."""
     m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(m?)s)?", message)
@@ -436,10 +440,12 @@ class LLM:
                     strong_tries += m == STRONG_MODEL
                     result = send(m)
                     if exact and not same_model(model, result[3]):
-                        raise ValueError(f"Asked {model} but {result[3]} answered")
+                        raise RefusedError(f"Asked {model} but {result[3]} answered")
                     return result
             except QuotaExhaustedError as e:  # a cooldown set by another thread or process: pick again
                 last = e
+            except RefusedError:
+                raise
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
                 transport = isinstance(e, httpx.TransportError)
@@ -450,6 +456,8 @@ class LLM:
                     transport = transport or isinstance(e, openai.APIConnectionError)
                 else:
                     status = msg[:3]  # Gemini API errors start with their HTTP status
+                if exact and status in ("400", "401", "403", "404"):
+                    raise RefusedError(f"{status} {getattr(e, 'message', None) or msg}") from e
                 if status == "429":
                     rest = _retry_after(msg) or 30.0
                     self.limiter.penalize(m, max(rest, DAILY_PENALTY) if "PerDay" in msg else rest)

@@ -158,9 +158,9 @@ def test_wrong_author_is_never_used(two, monkeypatch):
         return vote("raise", 2, "X").model_dump(), 1, 2, "other-model"
 
     monkeypatch.setattr(two, "_call_once", wrong)
-    with pytest.raises(ValueError, match="other-model"):
+    with pytest.raises(llm.RefusedError, match="other-model"):
         judge(two)
-    assert asked == [A] * 4 + [B] * 4 and not two.cache
+    assert asked == [A, B] and not two.cache  # asking again would only spend the quota
 
 
 def test_single_judge_keeps_its_call_and_cache_key(network, tmp_path, monkeypatch):

@@ -31,7 +31,7 @@ def main() -> None:
     pt = sub.add_parser("trial", help="test judges on 90 invented cases with known answers")
     source = pt.add_mutually_exclusive_group()
     source.add_argument("--recorded", action="store_true", help="score the saved verdicts offline")
-    source.add_argument("--record", type=Path, metavar="FILE.jsonl", help="refresh the saved verdicts")
+    source.add_argument("--record", type=Path, metavar="FILE.jsonl", help="save rows with case, model, rep and out")
     source.add_argument("--model", nargs="+", action="extend", metavar="NAME", help="default: both signers and judge")
     pt.add_argument("--reps", type=int, default=1)
     pt.add_argument("--workers", type=int, default=3)

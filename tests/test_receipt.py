@@ -142,7 +142,7 @@ def test_two_signatures(client, monkeypatch):
 
 def test_export_or_no_record(client, monkeypatch):
     monkeypatch.delenv("SENTRY_AUTH_TOKEN")
-    assert render(client.get(URL).json()) == ["No record for this verdict.", ""]
+    assert "cannot read Sentry's records" in render(client.get(URL).json())[0]  # nobody looked, so not "no record"
     row = {
         "trace_id": TRACE,
         "judge_span_id": "old",

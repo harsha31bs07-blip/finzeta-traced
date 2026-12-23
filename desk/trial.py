@@ -12,7 +12,7 @@ from pathlib import Path
 import sentry_sdk
 
 from . import agents, tracing
-from .llm import LLM, SIGNERS, STRONG_MODEL, _is_open
+from .llm import LLM, SIGNERS, STRONG_MODEL, RefusedError, _is_open
 from .quant import FORMULAS
 from .schemas import Claim, Metric, View
 
@@ -81,7 +81,7 @@ def run(models: list[str] | None, reps: int, workers: int) -> None:
     gateway = LLM(cache_path=os.environ.get("DESK_CACHE", "runs/trial.jsonl.gz"), check_defaults=False)
     votes = {m: {} for m in models or (*SIGNERS, STRONG_MODEL)}
     errors = {}
-    ready = []
+    ready, stopped = [], set()
     for model in votes:
         try:
             if gateway.mode == "live" and gateway.fake is None:
@@ -91,12 +91,19 @@ def run(models: list[str] | None, reps: int, workers: int) -> None:
                     gateway.client()
             ready.append(model)
         except RuntimeError as exc:
-            errors[model] = str(exc)
+            errors[model] = str(exc).split(" (or run with")[0]  # replay is no way to run a trial
 
     def one(job):
         model, case, rep = job
+        if model in stopped:
+            return None
         try:
             return ask(gateway, model, case, rep)
+        except RefusedError as exc:
+            stopped.add(model)
+            reason = tracing._clean(" ".join(str(exc).split()))  # the reply may quote the key
+            errors[model] = f"stopped: {reason[:200]}"
+            return None
         except Exception as exc:
             errors.setdefault(model, type(exc).__name__)
             return None
@@ -110,6 +117,8 @@ def run(models: list[str] | None, reps: int, workers: int) -> None:
                 votes[model][case["id"], rep] = lean
     sentry_sdk.flush(15)
     report(votes, dict.fromkeys(votes, reps), errors=errors)
+    if not ready:
+        print("\nThe saved verdicts need no key: python -m desk trial --recorded")
 
 
 def record(path: Path) -> None:
@@ -141,13 +150,13 @@ def recorded() -> None:
         model = r["model"]
         votes.setdefault(model, {})[r["case"], r["rep"]] = r["lean"]
         reps[model] = max(reps.get(model, 0), r["rep"] + 1)
-    report(votes, reps, saved=True)
+    report(votes, reps)
 
 
-def report(votes: dict, reps: dict, *, saved: bool = False, errors: dict | None = None) -> None:
+def report(votes: dict, reps: dict, *, errors: dict | None = None) -> None:
     """Show correct directions per repetition and list wrong verdicts separately from missing answers."""
     width = max(len(m) for m in ("Model", *votes))
-    print(f"{'Model':<{width}}  Empty files left alone  Evidence found  Stood against the crowd  Failed calls")
+    print(f"{'Model':<{width}}  Empty files left alone  Evidence found  Stood against the crowd  No answer")
     wrong = []
     for model, answers in votes.items():
         scores = []
@@ -163,11 +172,10 @@ def report(votes: dict, reps: dict, *, saved: bool = False, errors: dict | None 
         empty, found, stood = (", ".join(f"{s[k]}/30" for s in scores) for k in ("loud", "gun", "against"))
         total = len(CASES) * reps[model]
         missing = total - len(answers)
-        failed = "unknown" if saved and missing else str(missing)
         status = f"  incomplete ({len(answers)}/{total} answered)" if missing else ""
         if errors and model in errors:
             status += f"  {errors[model]}"
-        print(f"{model:<{width}}  {empty:<22}  {found:<14}  {stood:<23}  {failed}{status}")
+        print(f"{model:<{width}}  {empty:<22}  {found:<14}  {stood:<23}  {missing}{status}")
     if wrong:
         print("\nWrong verdicts")
         print("\n".join(wrong))

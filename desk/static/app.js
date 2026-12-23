@@ -687,6 +687,7 @@ function bindCompany(sec, d, c) {
 
 // Compare against the verdict the reader has open. A failed attempt never supplies a signature.
 function receiptText(f, record) {
+  if (record.no_access) return ["This server cannot read Sentry's records. The README says what it needs.", ""];
   if (record.unavailable) return ["Sentry's record is unavailable. Try again later.", ""];
   if (!record.calls.length || record.trace_id !== f.trace_id || record.judge_span_id !== f.judge_span_id)
     return ["No record for this verdict.", ""];

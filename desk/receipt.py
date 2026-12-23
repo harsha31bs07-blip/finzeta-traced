@@ -114,7 +114,7 @@ def receipt(trace: str, judge: str) -> dict:
             calls = _live(org, project, trace, judge, int(time.monotonic() // 60))
             return {**ids, "calls": calls}
         if not EXPORT.is_file():
-            return empty
+            return {**empty, "no_access": True}
         for row in json.loads(EXPORT.read_text(encoding="utf-8")):
             if row["trace_id"] == trace and row["judge_span_id"] == judge:
                 date = dt.date.fromisoformat(row["recorded_on"])
