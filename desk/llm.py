@@ -46,6 +46,10 @@ def _is_open(model: str) -> bool:
 # Flash allows 20 calls a DAY, counted together for 3.5 and 3.6 (3.5-flash is answered by 3.6-flash, seen Dec 16 2026).
 FAST_MODEL = os.environ.get("DESK_FAST_MODEL", "gemini-3.5-flash-lite")
 STRONG_MODEL = os.environ.get("DESK_STRONG_MODEL", "gemini-3.5-flash")
+SIGNERS = ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite")
+SIGNATURES = os.environ.get("DESK_SIGNATURES", "1")
+if SIGNATURES not in ("1", "2"):
+    raise ValueError("DESK_SIGNATURES must be 1 or 2")
 # Tried in order when the primary model is busy, over quota or failing. Flash-Lite calls never borrow Flash: they used
 # to spend its daily quota before the judge was asked.
 FALLBACKS = {
@@ -200,6 +204,10 @@ class QuotaExhaustedError(RuntimeError):
     """Raised instead of sleeping longer than the caller allows, for example until a daily quota resets."""
 
 
+class RefusedError(RuntimeError):
+    """Asking this exact model again would fail the same way: a wrong name or key, or another model answers for it."""
+
+
 def _retry_after(message: str) -> float | None:
     """Seconds in an API hint such as "retry in 37.2s" or "retry in 23h6m16.8s"; None without a hint."""
     m = re.search(r"retry in (?:(\d+)h)?(?:(\d+)m(?!s))?(?:([\d.]+)(m?)s)?", message)
@@ -230,9 +238,12 @@ class LLM:
         mode: str | None = None,
         cache_path: Path | str | None = None,
         fake: Callable[[str, str, str, type[BaseModel]], dict] | None = None,
+        *,
+        check_defaults: bool = True,
     ):
         """Set the mode, the response cache and the rate limiter."""
         self.mode = mode or os.environ.get("DESK_LLM", "live")
+        self.signatures = int(SIGNATURES)
         self.fake = fake
         self.cache_path = Path(cache_path) if cache_path else DEFAULT_CACHE
         self.cache: dict[str, dict] = {}
@@ -248,10 +259,10 @@ class LLM:
         self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
         self._open_client = None
-        if self.mode == "live" and fake is None:
+        if self.mode == "live" and fake is None and check_defaults:
             if _is_open(FAST_MODEL):
                 raise RuntimeError("DESK_FAST_MODEL must be a Gemini model for tool conversations")
-            if _is_open(STRONG_MODEL):
+            if self.signatures == 1 and _is_open(STRONG_MODEL):
                 self.open_client()  # fail on a missing key before a Lite model can stand in
         self._api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
         quota = None
@@ -313,16 +324,28 @@ class LLM:
         return self.json_and_model(system, prompt, schema, strong, temperature)[0]
 
     def json_and_model(
-        self, system: str, prompt: str, schema: type[T], strong: bool = False, temperature: float = 0.2
+        self,
+        system: str,
+        prompt: str,
+        schema: type[T],
+        strong: bool = False,
+        temperature: float = 0.2,
+        *,
+        exact_model: str | None = None,
+        repetition: int = 0,
     ) -> tuple[T, str]:
-        """Return the answer as `json` does, with the name of the model that wrote it."""
-        model = STRONG_MODEL if strong else FAST_MODEL
+        """Return the answer and its author. An exact model cannot use a fallback, even from cache."""
+        model = exact_model if exact_model is not None else (STRONG_MODEL if strong else FAST_MODEL)
         system = system + "\n\n" + UNTRUSTED_RULE
         if self.fake is not None:
             return schema.model_validate(self.fake(model, system, prompt, schema)), model
         key = self._key(model, system, prompt, schema, temperature)
+        if repetition:  # Independent samples of an identical prompt, each replayable.
+            key = hashlib.sha256(f"{key}:{repetition}".encode()).hexdigest()
         with self.lock:
             hit = self.cache.get(key)
+        if hit and exact_model is not None and not same_model(model, hit["model"]):
+            hit = None
         tracing.note(model_requested=model, cache_hit=hit is not None)
         if hit is not None:
             self.usage["cache_hits"] += 1
@@ -331,7 +354,7 @@ class LLM:
             return schema.model_validate(hit["out"]), hit["model"]
         if self.mode == "replay":
             raise ReplayMissError(f"no cached answer for this {schema.__name__} request")
-        out, tin, tout, used = self._call(model, system, prompt, schema, temperature)
+        out, tin, tout, used = self._call(model, system, prompt, schema, temperature, exact=exact_model is not None)
         tracing.note(model_used=used)
         self._record(key, used, schema.__name__, out, tin, tout)
         return schema.model_validate(out), used
@@ -381,16 +404,20 @@ class LLM:
             self.usage["usd"] += (tin * pin + tout * pout) / 1e6
 
     def _call(
-        self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float
+        self, model: str, system: str, prompt: str, schema: type[BaseModel], temperature: float, *, exact: bool = False
     ) -> tuple[dict, int, int, str]:
         """Make one structured request with retries and fallbacks, returning output and model usage."""
-        return self._retry(model, lambda m: self._call_once(m, system, prompt, schema, temperature))
+        return self._retry(model, lambda m: self._call_once(m, system, prompt, schema, temperature), exact=exact)
 
-    def _retry(self, model: str, send: Callable[[str], tuple[dict, int, int, str]]) -> tuple[dict, int, int, str]:
+    def _retry(
+        self, model: str, send: Callable[[str], tuple[dict, int, int, str]], *, exact: bool = False
+    ) -> tuple[dict, int, int, str]:
         """Send a request with retries and fallbacks, returning its output, token counts and the model that answered."""
-        models, last, strong_tries = [model, *FALLBACKS.get(model, [])], None, 0
+        models = [model] if exact else [model, *FALLBACKS.get(model, [])]
+        last, strong_tries = None, 0
         deadline = time.monotonic() + STRONG_PATIENCE
-        for number in range(1, 9):
+        tries = 4 if exact else 8
+        for number in range(1, tries + 1):
             left = deadline - time.monotonic()
             if models[0] == STRONG_MODEL and (strong_tries == STRONG_TRIES or left <= 0):
                 models = models[1:] or models  # the other tries are for the Lite models
@@ -411,9 +438,14 @@ class LLM:
                     with tracing.span(f"wait for rate limit {m}", "desk.wait", reason="dispatch"):
                         self.limiter.dispatch(m, left if m == STRONG_MODEL else MAX_WAIT)
                     strong_tries += m == STRONG_MODEL
-                    return send(m)
+                    result = send(m)
+                    if exact and not same_model(model, result[3]):
+                        raise RefusedError(f"Asked {model} but {result[3]} answered")
+                    return result
             except QuotaExhaustedError as e:  # a cooldown set by another thread or process: pick again
                 last = e
+            except RefusedError:
+                raise
             except Exception as e:  # rate limit, overload or malformed JSON: back that model off, try again
                 last, msg = e, str(e)
                 transport = isinstance(e, httpx.TransportError)
@@ -424,6 +456,8 @@ class LLM:
                     transport = transport or isinstance(e, openai.APIConnectionError)
                 else:
                     status = msg[:3]  # Gemini API errors start with their HTTP status
+                if exact and status in ("400", "401", "403", "404"):
+                    raise RefusedError(f"{status} {getattr(e, 'message', None) or msg}") from e
                 if status == "429":
                     rest = _retry_after(msg) or 30.0
                     self.limiter.penalize(m, max(rest, DAILY_PENALTY) if "PerDay" in msg else rest)
@@ -504,6 +538,12 @@ class LLM:
 def _http_client() -> httpx.Client:
     """The HTTP client of both model APIs: failed calls get their cause, silent ones are cut, no redirects."""
     return httpx.Client(event_hooks=tracing.HTTP_HOOKS, timeout=CALL_TIMEOUT)
+
+
+def same_model(asked: str, used: str) -> bool:
+    """Whether the answer came from the model we asked. Google serves 3.5 Flash under the name 3.6 Flash."""
+    names = {asked.removeprefix("models/"), used.removeprefix("models/")}
+    return len(names) == 1 or names == {"gemini-3.5-flash", "gemini-3.6-flash"}
 
 
 def is_stand_in(used: str) -> bool:

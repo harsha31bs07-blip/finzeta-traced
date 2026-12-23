@@ -111,6 +111,7 @@ no model calls and no token data.
 |---|---|---|
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
 | `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`); for a verdict also `finzeta.stand_in` |
+| `signature <model>` | `desk/agents.py` | with two signatures: one of the two below the Judge span; `finzeta.model_requested`, `finzeta.model_used` |
 | `chat <model>` | Sentry's Google GenAI integration, and its OpenAI integration for an open-weight judge | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback`; for a refused or unanswered call `error.type`: the HTTP status, `429_per_day` for a spent daily quota, `no_response` for a call that was cut or hung up |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
@@ -120,10 +121,71 @@ Prompts and answers are sent, because they quote public filings. `tracing._clean
 numbers, API keys, local folders and the command line. It works by pattern, so an oddly written phone number from a public filing can slip through.
 Web visitors are not traced.
 
+### Two signatures
+
+A verdict should not depend on which model had a free slot. With `DESK_SIGNATURES=2` the desk asks two models the same
+question, `gemini-3.1-flash-lite` and `gemini-3.5-flash-lite`, and neither may stand in for the other. The odds move
+only if both lean the same way, and then by the weaker of the two. If they disagree, or only one answers, the odds stay
+where the statistical model put them and the page says why. The default is `1`, the single judge.
+
+This stops a verdict from changing with whichever Lite model is free. It is no steadier than the better of the two alone (each changed in 2 of
+45 repeats on Dec 23), and it does not make a verdict right.
+
+The Judge span carries `finzeta.verdict` (`agreed`, `disagreed` or `one answer`) and who said what:
+`finzeta.sign_1_model`, `finzeta.sign_1_lean`, `finzeta.sign_2_model`, `finzeta.sign_2_lean`. To see every disagreement:
+`span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge finzeta.verdict:disagreed`.
+
+### Who signed this?
+
+Every claim on the page opens its source. So does the verdict: under the Judge, **Who signed this?** shows what Sentry recorded about
+it, not what the app says about itself. For each signature: the model that was asked, the model that answered
+(`gen_ai.response.model`, taken by Sentry's integration from Google's reply), when, how long, the tokens and the trace id. The page then
+compares the record with its own claim and says so if they differ.
+
+It needs a traced run and a token that can only read. In Sentry, open Account Settings > Developer Settings > Personal Tokens and create one with
+the single permission Organization: Read (`org:read`). Then set, as in [Trace a real run](#trace-a-real-run), `SENTRY_DSN`, `GEMINI_API_KEY` and a
+new `DESK_CACHE` file, and also `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (the slug in Sentry's address) and `SENTRY_PROJECT` (slug or number), and run
+
+```bash
+python -m desk serve --companies INFY
+```
+
+The token stays on the server. A forecast made without tracing, like the saved ones in `outputs/`, has no trace and so no button. A verdict that
+came from the cache made no model call, so there is no record to show. A new verdict needs about two minutes to arrive in Sentry.
+
+### Put a judge on trial
+
+```bash
+python -m desk trial --recorded     # every verdict we have, no key, no network
+python -m desk trial --model NAME   # your judge, with your key
+```
+
+90 invented cases with a known answer, 30 of each kind:
+
+- **Loud and empty:** only routine filings, and three analysts who shout. The odds should stay.
+- **Quiet and serious:** one material fact, such as a missed interest payment, and nobody mentions it. The odds should move.
+- **Against the crowd:** one material fact, and all three analysts shout for the opposite. The odds should follow the fact.
+
+The right answer follows the judge's own instructions. The cases are clear on purpose: they show whether a judge follows evidence
+or noise. As in the real desk, each claim reaches the judge already marked with its direction and weight, so the trial tests whether a judge acts on
+marked evidence, not whether it can find it. It cannot say who is right on an unclear file.
+
+`NAME` is a Gemini model (`GEMINI_API_KEY`) or `provider/model` at an OpenAI-compatible endpoint (`NVIDIA_API_KEY`,
+`DESK_OPEN_BASE_URL`). No other model may answer for it: if the name or the key is refused, or another model answers, the trial of that model stops and says why. `--reps 2` asks everything twice; answers are kept in
+`runs/trial.jsonl.gz`, so a run that hits a daily limit goes on where it stopped.
+
+With `SENTRY_DSN` set, every verdict is a Judge span in the environment `trial`, and a wrong one is red
+(`error.type:wrong_verdict`). So Sentry's `failure_rate()`, grouped by `finzeta.model_used`, is the judge's error rate. A run that goes on
+where it stopped sends its earlier verdicts again, marked as cache hits, so leave those out. Filter:
+`span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used tags[finzeta.cache_hit,boolean]:false`.
+
 ### What the traces showed
 
-In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
-`finzeta.model_used`: one span per accepted verdict. Add
+A stand-in's verdict is green, because it worked, and it says who ruled: `finzeta.stand_in` and `finzeta.model_used`. With two signatures,
+a verdict that only one model signed has the status `error` with `error.type:one_signature`.
+
+With one judge, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used` and group by
+`finzeta.model_used` in Sentry's trace explorer: one span per accepted verdict. (With two signatures, group by `finzeta.verdict` instead.) Add
 `tags[finzeta.cache_hit,boolean]:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag. (Sentry finds a yes/no
 attribute only in this form: `finzeta.cache_hit:false` returns nothing.)
 
@@ -182,7 +244,8 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   accepted instead of 27 of 30. The times cannot be compared, because failed calls took a large part of both runs.
   In the two full runs of Dec 22 the search needed 51 and 50 successful calls, the four older runs 89 to 99, and 28 of 34 and 30 of 38 findings were accepted; the
   older runs had 21 to 29 accepted. So the full runs show no loss, and the test above had three fewer: one run each cannot settle it.
-- **Not shown:** that any of these models judges better than another. There is no outcome data for that yet.
+- **Not shown:** that any of these models judges better than another on real files. [The trial](#put-a-judge-on-trial) covers only clear, invented cases, and
+  there is no outcome data yet.
 
 ## Status and data
 

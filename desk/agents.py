@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from . import guard, tracing
-from .llm import LLM, is_stand_in, passage_block
+from .llm import LLM, SIGNERS, ReplayMissError, is_stand_in, passage_block
 from .schemas import (
     Citation,
     Claim,
@@ -177,17 +177,85 @@ def debate(llm: LLM, company: str, claims: list[Claim], metrics: list[Metric], r
     return views
 
 
-def judge(
-    llm: LLM,
+class Signatures(BaseModel):
+    """The two judges' votes, empty for a single judge."""
+
+    verdict: str = ""
+    sign_1_model: str = ""
+    sign_1_lean: str = ""
+    sign_2_model: str = ""
+    sign_2_lean: str = ""
+
+    @property
+    def computed_thesis(self) -> bool:
+        """Whether the desk wrote the thesis itself."""
+        return self.verdict == "one answer" or (
+            self.verdict == "disagreed" and "keep" not in (self.sign_1_lean, self.sign_2_lean)
+        )
+
+    @property
+    def why_unmoved(self) -> str:
+        """Why the odds may not move, when the votes themselves are the reason."""
+        return {"disagreed": "The two judges disagreed", "one answer": "Only one judge answered"}.get(self.verdict, "")
+
+
+def combine_verdicts(first: JudgeOut | None, second: JudgeOut | None) -> tuple[JudgeOut, str]:
+    """Require matching leans and take the weaker of the two signatures."""
+    if first is None and second is None:
+        raise ValueError("Neither judge answered")
+    if first is None or second is None:
+        model = SIGNERS[0] if first else SIGNERS[1]
+        thesis = f"Only {model} answered, so the statistical estimate stands."
+        state = "one answer"
+    else:
+        if first.lean == second.lean:
+            return (first if first.strength <= second.strength else second), "agreed"
+        if "keep" in (first.lean, second.lean):
+            keep = first if first.lean == "keep" else second
+            return keep.model_copy(update={"strength": 0, "decisive_claim_ids": []}), "disagreed"
+        thesis = f"{SIGNERS[0]} said {first.lean} and {SIGNERS[1]} said {second.lean}, so the odds stay."
+        state = "disagreed"
+    return JudgeOut(
+        lean="keep", strength=0, decisive_claim_ids=[], thesis=thesis, strongest_objection="", what_would_change=""
+    ), state
+
+
+def _two_signatures(llm: LLM, system: str, prompt: str) -> tuple[JudgeOut, Signatures]:
+    """Ask each signer once, keeping the gateway's model and cache notes on separate spans."""
+    answers = []
+    for model in SIGNERS:
+        try:
+            with tracing.span(f"signature {model}", "desk.signature"):
+                answer, _ = llm.json_and_model(system, prompt, JudgeOut, exact_model=model)
+        except ReplayMissError:
+            raise
+        except Exception:
+            if answers == [None]:
+                raise
+            answer = None
+        answers.append(answer)
+    first, second = answers
+    j, state = combine_verdicts(first, second)
+    votes = Signatures(
+        verdict=state,
+        sign_1_model=SIGNERS[0],
+        sign_1_lean=first.lean if first else "no answer",
+        sign_2_model=SIGNERS[1],
+        sign_2_lean=second.lean if second else "no answer",
+    )
+    tracing.note(**votes.model_dump())
+    return j, votes
+
+
+def judge_prompt(
     company: str,
     p_base: float,
     base_rate: float,
     claims: list[Claim],
     metrics: list[Metric],
     views: list[View],
-    tier_of: dict[str, int],
-) -> tuple[JudgeOut, float, str]:
-    """Ask the judge to weigh the debate; return its decision and the logit adjustment its valid claims allow."""
+) -> tuple[str, str]:
+    """Give the desk and the trial the same system instructions and case format."""
     debate_txt = "\n\n".join(f"{v.agent} ({v.stance}): {v.argument}\nChallenge {v.challenge}" for v in views)
     system = (
         "You are the judge of an AI research desk. You weigh the analysts' arguments and decide whether "
@@ -202,10 +270,32 @@ def judge(
         "Only verified, material, official or independently reported claims can justify strength above 0. "
         "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
     )
+    return system, prompt
+
+
+def judge(
+    llm: LLM,
+    company: str,
+    p_base: float,
+    base_rate: float,
+    claims: list[Claim],
+    metrics: list[Metric],
+    views: list[View],
+    tier_of: dict[str, int],
+) -> tuple[JudgeOut, float, str | Signatures]:
+    """Ask the judge to weigh the debate; return its decision and the logit adjustment its valid claims allow."""
+    system, prompt = judge_prompt(company, p_base, base_rate, claims, metrics, views)
     with tracing.agent("Judge", company):
-        j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
+        if llm.signatures == 2:
+            j, used = _two_signatures(llm, system, prompt)
+        else:
+            j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
         tracing.note(lean=j.lean, strength=j.strength, decisive_claims=len(j.decisive_claim_ids))
-        tracing.note(stand_in=is_stand_in(used))
+        # A stand-in's verdict is not an error: on trial the stand-ins judged well. But the trace must say who ruled.
+        if isinstance(used, str):
+            tracing.note(stand_in=is_stand_in(used))
+        elif used.verdict == "one answer":
+            tracing.failed("one_signature")
     # Preserve the original probability supplied to the cached explanation prompt.
     valid = [
         cid
