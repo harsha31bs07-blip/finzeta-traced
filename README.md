@@ -133,6 +133,30 @@ The Judge span carries `finzeta.verdict` (`agreed`, `disagreed` or `one answer`)
 `finzeta.sign_1_model`, `finzeta.sign_1_lean`, `finzeta.sign_2_model`, `finzeta.sign_2_lean`. To see every disagreement:
 `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge finzeta.verdict:disagreed`.
 
+### Put a judge on trial
+
+```bash
+python -m desk trial --recorded     # every verdict we have, no key, no network
+python -m desk trial --model NAME   # your judge, with your key
+```
+
+90 invented cases with a known answer, 30 of each kind:
+
+- **Loud and empty:** only routine filings, and three analysts who shout. The odds should stay.
+- **Quiet and serious:** one material fact, such as a missed interest payment, and nobody mentions it. The odds should move.
+- **Against the crowd:** one material fact, and all three analysts shout for the opposite. The odds should follow the fact.
+
+The right answer follows the judge's own instructions. The cases are clear on purpose: they show whether a judge follows evidence
+or noise. They cannot say who is right on an unclear file.
+
+`NAME` is a Gemini model (`GEMINI_API_KEY`) or `provider/model` at an OpenAI-compatible endpoint (`NVIDIA_API_KEY`,
+`DESK_OPEN_BASE_URL`). No other model may answer for it. `--reps 2` asks everything twice; answers are kept in
+`runs/trial.jsonl.gz`, so a run that hits a daily limit goes on where it stopped.
+
+With `SENTRY_DSN` set, every verdict is one Judge span in the environment `trial`, and a wrong one is red
+(`error.type:wrong_verdict`). So Sentry's `failure_rate()`, grouped by `finzeta.model_used`, is the judge's error rate. Filter:
+`span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used`.
+
 ### What the traces showed
 
 Since Dec 23 a verdict is only green if the right judge signed it: a stand-in's verdict has the status `error` with `error.type:stand_in`, and one

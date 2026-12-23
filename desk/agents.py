@@ -252,17 +252,15 @@ def _two_signatures(llm: LLM, system: str, prompt: str) -> tuple[JudgeOut, Signa
     return j, votes
 
 
-def judge(
-    llm: LLM,
+def judge_prompt(
     company: str,
     p_base: float,
     base_rate: float,
     claims: list[Claim],
     metrics: list[Metric],
     views: list[View],
-    tier_of: dict[str, int],
-) -> tuple[JudgeOut, float, str | Signatures]:
-    """Ask the judge to weigh the debate; return its decision and the logit adjustment its valid claims allow."""
+) -> tuple[str, str]:
+    """Give the desk and the trial the same system instructions and case format."""
     debate_txt = "\n\n".join(f"{v.agent} ({v.stance}): {v.argument}\nChallenge {v.challenge}" for v in views)
     system = (
         "You are the judge of an AI research desk. You weigh the analysts' arguments and decide whether "
@@ -277,6 +275,21 @@ def judge(
         "Only verified, material, official or independently reported claims can justify strength above 0. "
         "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
     )
+    return system, prompt
+
+
+def judge(
+    llm: LLM,
+    company: str,
+    p_base: float,
+    base_rate: float,
+    claims: list[Claim],
+    metrics: list[Metric],
+    views: list[View],
+    tier_of: dict[str, int],
+) -> tuple[JudgeOut, float, str | Signatures]:
+    """Ask the judge to weigh the debate; return its decision and the logit adjustment its valid claims allow."""
+    system, prompt = judge_prompt(company, p_base, base_rate, claims, metrics, views)
     with tracing.agent("Judge", company):
         if llm.signatures == 2:
             j, used = _two_signatures(llm, system, prompt)

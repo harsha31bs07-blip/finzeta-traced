@@ -2,6 +2,11 @@
 
 import os
 
+import desk  # noqa: F401 - load any local .env before pinning the tests and demos
+
+for _name in list(os.environ):
+    if _name.startswith("DESK_"):
+        del os.environ[_name]
+os.environ["DESK_LLM"] = "replay"
+os.environ["DESK_OFFLINE"] = "1"
 os.environ["DESK_SIGNATURES"] = "1"
-for _name in ("DESK_FAST_MODEL", "DESK_STRONG_MODEL", "DESK_RPM", "DESK_STRONG_RPM", "DESK_OPEN_BASE_URL"):
-    os.environ.pop(_name, None)

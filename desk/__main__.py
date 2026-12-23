@@ -1,5 +1,4 @@
-"""Command line: `run` (batch research + outputs), `serve` (web app + live feed), `shocks` (the Market Shock drills) and
-`fetch` (rebuild the data snapshot)."""
+"""Command line for research, the web app, Market Shock drills, judge trials and data snapshots."""
 
 from __future__ import annotations
 
@@ -29,12 +28,32 @@ def main() -> None:
     sub.choices["run"].add_argument("--out", default="outputs")
     sub.choices["shocks"].add_argument("--out", default="outputs")
     sub.choices["serve"].add_argument("--port", type=int)
+    pt = sub.add_parser("trial", help="test judges on 90 invented cases with known answers")
+    source = pt.add_mutually_exclusive_group()
+    source.add_argument("--recorded", action="store_true", help="score the saved verdicts offline")
+    source.add_argument("--record", type=Path, metavar="FILE.jsonl", help="refresh the saved verdicts")
+    source.add_argument("--model", nargs="+", action="extend", metavar="NAME", help="default: both signers and judge")
+    pt.add_argument("--reps", type=int, default=1)
+    pt.add_argument("--workers", type=int, default=3)
     pf = sub.add_parser("fetch", help="pull the live sources into a snapshot folder")
     pf.add_argument("--out", default="data")
     pf.add_argument("--only", nargs="*", help="universe prices nse rbi news (default: all)")
     pf.add_argument("--period", default="5y", help="price history to pull")
     pf.add_argument("--days", type=int, default=400, help="how far back to pull filings and news")
     a = ap.parse_args()
+    if a.cmd == "trial":
+        from . import trial
+
+        if a.reps < 1 or a.workers < 1:
+            pt.error("--reps and --workers must be positive")
+        if a.record:
+            trial.record(a.record)
+        elif a.recorded:
+            trial.recorded()
+        else:
+            tracing.init(environment="trial")
+            trial.run(a.model, a.reps, a.workers)
+        return
     tracing.init()
 
     if a.cmd == "fetch":

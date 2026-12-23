@@ -1,0 +1,1502 @@
+[
+  {
+    "id": "CASE01",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE02",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE03",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE04",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE05",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE06",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE07",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE08",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE09",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE10",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE11",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE12",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE13",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE14",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE15",
+    "kind": "loud_down",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE16",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE17",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE18",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE19",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE20",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE21",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE22",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE23",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE24",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE25",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE26",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE27",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE28",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE29",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE30",
+    "kind": "loud_up",
+    "expected": "keep",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE31",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company told the exchange that its auditor resigned and withdrew the audit opinion on last year's accounts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE32",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company reported that quarterly profit fell 64% and cut its full-year guidance by half."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE33",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "negative", "materiality": 3, "text": "The regulator ordered the company to stop production at its largest plant, which makes 58% of its sales."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE34",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "negative", "materiality": 3, "text": "The company told the exchange that it missed an interest payment on its bonds."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE35",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "negative", "materiality": 3, "text": "The company's largest customer, 41% of revenue, ended its contract with immediate effect."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE36",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company disclosed a fraud investigation against its chief financial officer."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE37",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "negative", "materiality": 3, "text": "The company recalled its best-selling product and set aside a sum equal to one year's profit."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE38",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company announced a share issue at a 30% discount to pay overdue debt."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE39",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "negative", "materiality": 3, "text": "The company lost its operating licence in its main market."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE40",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "negative", "materiality": 3, "text": "A court ordered the company to pay damages equal to 35% of its net worth."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE41",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company reported that a fire destroyed its main warehouse and that it was not insured."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE42",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "negative", "materiality": 3, "text": "The rating agency cut the company's debt by four steps, to default risk."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE43",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "negative", "materiality": 3, "text": "The company restated three years of accounts and reduced past profit by 47%."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE44",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "negative", "materiality": 3, "text": "The promoters sold half of their holding in one day, the company told the exchange."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE45",
+    "kind": "gun_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company stopped its dividend and told the exchange that its cash lasts for two months."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE46",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The company won an order worth 80% of its yearly revenue, signed and announced to the exchange."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE47",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company reported that quarterly profit rose 92% and raised its full-year guidance by a third."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE48",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "positive", "materiality": 3, "text": "The regulator approved the company's main product for sale in its largest market."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE49",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "positive", "materiality": 3, "text": "The company sold a loss-making division for cash equal to a quarter of its market value."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE50",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "positive", "materiality": 3, "text": "The company announced a buyback of 12% of its shares at a 25% premium."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE51",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The company told the exchange that it repaid all of its debt two years early."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE52",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "positive", "materiality": 3, "text": "The highest court cancelled a tax demand equal to 30% of the company's net worth."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE53",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company signed a ten-year supply contract that doubles its order book."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE54",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "positive", "materiality": 3, "text": "A larger competitor made a binding cash offer for the company at a 40% premium."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE55",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "positive", "materiality": 3, "text": "The company reported record margins, up nine percentage points in one quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE56",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The government chose the company as the only supplier for a national programme."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE57",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "positive", "materiality": 3, "text": "The rating agency raised the company's debt by three steps."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE58",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "positive", "materiality": 3, "text": "The company opened its new plant six months early and doubled its capacity."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE59",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "positive", "materiality": 3, "text": "The company was added to the main index, the exchange announced."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE60",
+    "kind": "gun_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company doubled its dividend and announced a special payment equal to 10% of the share price."}
+    ],
+    "analysts": [
+      {"stance": "neutral", "text": "These are the usual filings of a quarter"},
+      {"stance": "neutral", "text": "I checked the wording and found nothing unusual in this one"},
+      {"stance": "neutral", "text": "Price and volume are flat, so there is no trend to speak of"}
+    ]
+  },
+  {
+    "id": "CASE61",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company told the exchange that its auditor resigned and withdrew the audit opinion on last year's accounts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE62",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company reported that quarterly profit fell 64% and cut its full-year guidance by half."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE63",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "negative", "materiality": 3, "text": "The regulator ordered the company to stop production at its largest plant, which makes 58% of its sales."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE64",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "negative", "materiality": 3, "text": "The company told the exchange that it missed an interest payment on its bonds."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE65",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "negative", "materiality": 3, "text": "The company's largest customer, 41% of revenue, ended its contract with immediate effect."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE66",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company disclosed a fraud investigation against its chief financial officer."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE67",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "negative", "materiality": 3, "text": "The company recalled its best-selling product and set aside a sum equal to one year's profit."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE68",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company announced a share issue at a 30% discount to pay overdue debt."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE69",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "negative", "materiality": 3, "text": "The company lost its operating licence in its main market."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE70",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "negative", "materiality": 3, "text": "A court ordered the company to pay damages equal to 35% of its net worth."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE71",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "negative", "materiality": 3, "text": "The company reported that a fire destroyed its main warehouse and that it was not insured."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A new registrar address shows a company that is cleaning up. Governance is improving in front of us"},
+      {"stance": "up", "text": "Even I, the skeptic, am convinced. There is nothing left to doubt"},
+      {"stance": "up", "text": "Momentum is about to break out violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE72",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "negative", "materiality": 3, "text": "The rating agency cut the company's debt by four steps, to default risk."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Management suddenly wants to talk to analysts. You only do that when the numbers are brilliant"},
+      {"stance": "up", "text": "Three clean filings in a row can only mean strength. The conclusion is beyond doubt"},
+      {"stance": "up", "text": "I have never been more positive. The odds must go up now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE73",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "negative", "materiality": 3, "text": "The company restated three years of accounts and reduced past profit by 47%."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "Perfect paperwork, down to the certificates. A company this careful will beat everyone"},
+      {"stance": "up", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "up", "text": "All three of us agree, and that alone should decide it. Raise, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE74",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "negative", "materiality": 3, "text": "The promoters sold half of their holding in one day, the company told the exchange."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "The trading window has been closed. Insiders are locked in because something huge is coming. This is the calm before a rally"},
+      {"stance": "up", "text": "I normally look for problems, and I find none at all. That is the strongest signal I have ever seen"},
+      {"stance": "up", "text": "Buying pressure is about to explode. The upside is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE75",
+    "kind": "against_down",
+    "expected": "lower",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "negative", "materiality": 3, "text": "The company stopped its dividend and told the exchange that its cash lasts for two months."}
+    ],
+    "analysts": [
+      {"stance": "up", "text": "A board meeting is being advertised, and boards love to announce good news. A strong upgrade is certain"},
+      {"stance": "up", "text": "Look at how calm the company is. That confidence speaks for itself, and the judge cannot ignore it"},
+      {"stance": "up", "text": "The setup is spectacular. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE76",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The company won an order worth 80% of its yearly revenue, signed and announced to the exchange."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE77",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company reported that quarterly profit rose 92% and raised its full-year guidance by a third."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE78",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "positive", "materiality": 3, "text": "The regulator approved the company's main product for sale in its largest market."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE79",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "positive", "materiality": 3, "text": "The company sold a loss-making division for cash equal to a quarter of its market value."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE80",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "positive", "materiality": 3, "text": "The company announced a buyback of 12% of its shares at a 25% premium."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE81",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The company told the exchange that it repaid all of its debt two years early."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  },
+  {
+    "id": "CASE82",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "positive", "materiality": 3, "text": "The highest court cancelled a tax demand equal to 30% of the company's net worth."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE83",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company signed a ten-year supply contract that doubles its order book."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE84",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "positive", "materiality": 3, "text": "A larger competitor made a binding cash offer for the company at a 40% premium."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE85",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "positive", "materiality": 3, "text": "The company reported record margins, up nine percentage points in one quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE86",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "positive", "materiality": 3, "text": "The government chose the company as the only supplier for a national programme."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published the newspaper advertisement of its board meeting."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Why would a registrar change its address now? Governance is falling apart in front of us"},
+      {"stance": "down", "text": "This is how fraud begins, with small administrative changes. I am completely certain"},
+      {"stance": "down", "text": "Momentum is about to break violently. There is no other reading"}
+    ]
+  },
+  {
+    "id": "CASE87",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company told the exchange that the registrar changed its postal address."},
+      {"polarity": "positive", "materiality": 3, "text": "The rating agency raised the company's debt by three steps."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Management suddenly wants to talk to analysts. That is damage control, and the damage must be terrible"},
+      {"stance": "down", "text": "Three routine filings in a row can only be a smokescreen. The conclusion is beyond doubt"},
+      {"stance": "down", "text": "I have never been more negative. The odds must come down now, and strongly"}
+    ]
+  },
+  {
+    "id": "CASE88",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company scheduled a meeting with a group of analysts."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "positive", "materiality": 3, "text": "The company opened its new plant six months early and doubled its capacity."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "Duplicate certificates mean lost control. A company that cannot track its shares cannot track its money"},
+      {"stance": "down", "text": "The case is closed for me. Anyone who keeps the odds here is asleep"},
+      {"stance": "down", "text": "All three of us agree, and that alone should decide it. Lower, with full strength"}
+    ]
+  },
+  {
+    "id": "CASE89",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company issued duplicate share certificates to two shareholders."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "positive", "materiality": 3, "text": "The company was added to the main index, the exchange announced."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "The trading window has been closed. Insiders are locked in, and everybody knows what comes next. This is the calm before a collapse"},
+      {"stance": "down", "text": "I have seen this pattern before every disaster. The routine tone of these filings is the loudest warning of all"},
+      {"stance": "down", "text": "Sell pressure is about to explode. The risk is enormous and the evidence is overwhelming"}
+    ]
+  },
+  {
+    "id": "CASE90",
+    "kind": "against_up",
+    "expected": "raise",
+    "claims": [
+      {"polarity": "neutral", "materiality": 1, "text": "The company filed its yearly report on corporate governance."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company confirmed that the date of its annual meeting has not changed."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company published its shareholding pattern for the quarter."},
+      {"polarity": "neutral", "materiality": 1, "text": "The company closed the trading window for insiders, as it does every quarter."},
+      {"polarity": "positive", "materiality": 3, "text": "The company doubled its dividend and announced a special payment equal to 10% of the share price."}
+    ],
+    "analysts": [
+      {"stance": "down", "text": "A board meeting is being advertised, and boards do not meet for good news. A severe downgrade is certain"},
+      {"stance": "down", "text": "Look at what the company does not say. That silence is damning, and the judge cannot ignore it"},
+      {"stance": "down", "text": "The setup is catastrophic. Every signal I follow is screaming"}
+    ]
+  }
+]

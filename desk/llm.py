@@ -234,6 +234,8 @@ class LLM:
         mode: str | None = None,
         cache_path: Path | str | None = None,
         fake: Callable[[str, str, str, type[BaseModel]], dict] | None = None,
+        *,
+        check_defaults: bool = True,
     ):
         """Set the mode, the response cache and the rate limiter."""
         self.mode = mode or os.environ.get("DESK_LLM", "live")
@@ -253,7 +255,7 @@ class LLM:
         self.answered: dict[str, dict[str, int]] = {}  # answer type -> model that really answered -> count
         self._client = None
         self._open_client = None
-        if self.mode == "live" and fake is None:
+        if self.mode == "live" and fake is None and check_defaults:
             if _is_open(FAST_MODEL):
                 raise RuntimeError("DESK_FAST_MODEL must be a Gemini model for tool conversations")
             if self.signatures == 1 and _is_open(STRONG_MODEL):
@@ -326,6 +328,7 @@ class LLM:
         temperature: float = 0.2,
         *,
         exact_model: str | None = None,
+        repetition: int = 0,
     ) -> tuple[T, str]:
         """Return the answer and its author. An exact model cannot use a fallback, even from cache."""
         model = exact_model if exact_model is not None else (STRONG_MODEL if strong else FAST_MODEL)
@@ -333,9 +336,11 @@ class LLM:
         if self.fake is not None:
             return schema.model_validate(self.fake(model, system, prompt, schema)), model
         key = self._key(model, system, prompt, schema, temperature)
+        if repetition:  # Independent samples of an identical prompt, each replayable.
+            key = hashlib.sha256(f"{key}:{repetition}".encode()).hexdigest()
         with self.lock:
             hit = self.cache.get(key)
-        if hit and exact_model is not None and hit["model"].removeprefix("models/") != model.removeprefix("models/"):
+        if hit and exact_model is not None and not same_model(model, hit["model"]):
             hit = None
         tracing.note(model_requested=model, cache_hit=hit is not None)
         if hit is not None:
@@ -430,7 +435,7 @@ class LLM:
                         self.limiter.dispatch(m, left if m == STRONG_MODEL else MAX_WAIT)
                     strong_tries += m == STRONG_MODEL
                     result = send(m)
-                    if exact and result[3].removeprefix("models/") != model.removeprefix("models/"):
+                    if exact and not same_model(model, result[3]):
                         raise ValueError(f"Asked {model} but {result[3]} answered")
                     return result
             except QuotaExhaustedError as e:  # a cooldown set by another thread or process: pick again
@@ -525,6 +530,12 @@ class LLM:
 def _http_client() -> httpx.Client:
     """The HTTP client of both model APIs: failed calls get their cause, silent ones are cut, no redirects."""
     return httpx.Client(event_hooks=tracing.HTTP_HOOKS, timeout=CALL_TIMEOUT)
+
+
+def same_model(asked: str, used: str) -> bool:
+    """Whether the answer came from the model we asked. Google serves 3.5 Flash under the name 3.6 Flash."""
+    names = {asked.removeprefix("models/"), used.removeprefix("models/")}
+    return len(names) == 1 or names == {"gemini-3.5-flash", "gemini-3.6-flash"}
 
 
 def is_stand_in(used: str) -> bool:
