@@ -151,7 +151,7 @@ python -m desk serve --companies INFY
 ```
 
 The token stays on the server. A forecast made without tracing, like the saved ones in `outputs/`, has no trace and so no button. A verdict that
-came from the cache made no model call, so there is no record to show.
+came from the cache made no model call, so there is no record to show. A new verdict needs about two minutes to arrive in Sentry.
 
 ### Put a judge on trial
 

@@ -690,7 +690,7 @@ function receiptText(f, record) {
   if (record.no_access) return ["This server cannot read Sentry's records. The README says what it needs.", ""];
   if (record.unavailable) return ["Sentry's record is unavailable. Try again later.", ""];
   if (!record.calls.length || record.trace_id !== f.trace_id || record.judge_span_id !== f.judge_span_id)
-    return ["No record for this verdict.", ""];
+    return ["No record for this verdict. A new one can take two minutes to reach Sentry.", ""];
   const models = f.verdict ? [f.sign_1_model, f.sign_2_model] : [f.judge_model];
   // A trace still arriving can contain only the second signer's calls.
   const secondOnly = f.verdict && record.calls.every((c) => c.signature === 1 && c.requested_model === f.sign_2_model);
@@ -709,7 +709,8 @@ function receiptText(f, record) {
       const when = new Date(c.timestamp).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
       if (c.judge_requested && c.judge_requested !== c.requested_model) lines.push(`Wanted: ${c.judge_requested}`);
       lines.push(`Asked: ${c.requested_model || "not recorded"}`,
-        `Answered: ${c.response_model || (c.status === "ok" ? "not recorded" : `nobody (${c.status || "no status"})`)}`,
+        // Sentry names a model on a refused call too: the one that was asked.
+        `Answered: ${c.status === "ok" ? c.response_model || "not recorded" : `nobody (${c.status || "no status"})`}`,
         `${when} IST, took ${(c.duration_ms / 1000).toFixed(1)} s`);
       if (c.input_tokens != null && c.output_tokens != null)
         lines.push(`Read ${c.input_tokens.toLocaleString("en-GB")} tokens, wrote ${c.output_tokens.toLocaleString("en-GB")}`);

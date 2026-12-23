@@ -55,7 +55,7 @@ def span(parent, second, model, answer=None):
         "precise.start_ts": 1797508800.0 + second,
         "span.duration": 125.5,
         "gen_ai.request.model": model,
-        "gen_ai.response.model": answer,
+        "gen_ai.response.model": answer or model,  # like the real Sentry: a refused call names the model asked
         "span.status": "ok" if answer else "error",
         "tags[gen_ai.usage.input_tokens,number]": 100,
         "tags[gen_ai.usage.output_tokens,number]": 25,
@@ -159,7 +159,7 @@ def test_export_or_no_record(client, monkeypatch):
         ],
     }
     receipt.EXPORT.write_text(json.dumps([row]))
-    assert render(client.get(URL).json()) == ["No record for this verdict.", ""]
+    assert render(client.get(URL).json())[0].startswith("No record for this verdict.")
     row["judge_span_id"] = JUDGE
     receipt.EXPORT.write_text(json.dumps([row]))
     response = client.get(URL)
