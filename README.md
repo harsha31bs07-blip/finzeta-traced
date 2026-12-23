@@ -133,6 +133,16 @@ The Judge span carries `finzeta.verdict` (`agreed`, `disagreed` or `one answer`)
 `finzeta.sign_1_model`, `finzeta.sign_1_lean`, `finzeta.sign_2_model`, `finzeta.sign_2_lean`. To see every disagreement:
 `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge finzeta.verdict:disagreed`.
 
+### Who signed this?
+
+Every claim on the page opens its source. So does the verdict: under the Judge, **Who signed this?** shows what Sentry recorded about
+it, not what the app says about itself. For each signature: the model that was asked, the model that answered
+(`gen_ai.response.model`, taken by Sentry's integration from Google's reply), when, how long, the tokens and the trace id. The page then
+compares the record with its own claim and says so if they differ.
+
+It needs a traced run and a read-only token: `SENTRY_ORG`, `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN`. The token stays on the server.
+A forecast made without tracing, like the saved ones in `outputs/`, has no trace and so no button.
+
 ### Put a judge on trial
 
 ```bash
@@ -159,8 +169,8 @@ With `SENTRY_DSN` set, every verdict is one Judge span in the environment `trial
 
 ### What the traces showed
 
-Since Dec 23 a verdict is only green if the right judge signed it: a stand-in's verdict has the status `error` with `error.type:stand_in`, and one
-with a single signature `error.type:one_signature`. The calls themselves stay green, because they worked.
+A stand-in's verdict is green, because it worked, and it says who ruled: `finzeta.stand_in` and `finzeta.model_used`. With two signatures,
+a verdict that only one model signed has the status `error` with `error.type:one_signature`.
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used` and group by
 `finzeta.model_used`: one span per accepted verdict. Add

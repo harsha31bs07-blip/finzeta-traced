@@ -81,6 +81,8 @@ class DeskForecast(Forecast, agents.Signatures):
     adjustment_reason: str = "No judge decision available"
     judge_model: str = ""  # the model that wrote the verdict; empty without one, and in runs before Dec 22 2026
     judge_stand_in: bool = False  # it was not the judge's own model
+    trace_id: str = ""
+    judge_span_id: str = ""
 
     @model_serializer(mode="wrap")
     def _serialize(self, handler) -> dict:
@@ -267,9 +269,10 @@ class Desk:
             tier_of = {
                 c.claim_id: min((self.store.docs[x.doc_id].tier for x in c.citations), default=1) for c in verified
             }
-            j, prompt_adj, author = agents.judge(
-                self.llm, company, float(row.p_base), float(row.base_rate), verified, mets, views, tier_of
-            )
+            with tracing.judge_ids() as ids:
+                j, prompt_adj, author = agents.judge(
+                    self.llm, company, float(row.p_base), float(row.base_rate), verified, mets, views, tier_of
+                )
             judge_model = author if isinstance(author, str) else ""
             votes = author if isinstance(author, agents.Signatures) else None
             computed = votes is not None and votes.computed_thesis
@@ -297,6 +300,7 @@ class Desk:
                     "adjustment_reason": reason,
                     "judge_model": judge_model,
                     "judge_stand_in": is_stand_in(judge_model),
+                    **ids,
                     **(votes.model_dump() if votes else {}),
                     "direction": "outperform" if p_final >= EVEN_ODDS else "underperform",
                     "thesis": j.thesis if computed else display(j.thesis),

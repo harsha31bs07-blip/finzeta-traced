@@ -12,6 +12,7 @@ import re
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
@@ -23,6 +24,7 @@ from sentry_sdk.integrations.google_genai import GoogleGenAIIntegration
 from sentry_sdk.integrations.starlette import StarletteIntegration
 
 RUN_ID = uuid.uuid4().hex[:8]  # groups the traces of one process
+_JUDGE_IDS: ContextVar[dict[str, str] | None] = ContextVar("judge_ids", default=None)
 _ESCAPED = r"\\+(?:u(?:00a0|20[0-2][0-9a-f])|[nrt])"  # a special space or dash, or a line break, inside JSON text
 _GAP = rf"(?:[ ()/\xa0\u2000-\u202f-]|{_ESCAPED})"
 _AFTER_LABEL = rf"(?:\W|{_ESCAPED}){{0,5}}"
@@ -48,7 +50,7 @@ _PRIVATE = [
         "~",
     ),
 ]
-_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GNANI_API_KEY", "NVIDIA_API_KEY")  # an API may quote a refused key
+_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GNANI_API_KEY", "NVIDIA_API_KEY", "SENTRY_AUTH_TOKEN")
 _DROPPED = ("abs_path", "process.command_args")  # they name folders of the machine that runs the desk
 
 
@@ -138,6 +140,17 @@ def company_run(step: str, company: str) -> Iterator[None]:
 
 
 @contextmanager
+def judge_ids() -> Iterator[dict[str, str]]:
+    """Collect the sampled Judge span for this call only, including when companies run concurrently."""
+    ids: dict[str, str] = {}
+    token = _JUDGE_IDS.set(ids)
+    try:
+        yield ids
+    finally:
+        _JUDGE_IDS.reset(token)
+
+
+@contextmanager
 def agent(name: str, company: str) -> Iterator[None]:
     """Wrap one agent's work; every span inside carries the agent's name."""
     with sentry_sdk.new_scope() as scope:
@@ -148,7 +161,9 @@ def agent(name: str, company: str) -> Iterator[None]:
             "gen_ai.agent.name": name,
             **_named({"company": company}),
         }
-        with sentry_sdk.start_span(name=f"invoke_agent {name}", attributes=attributes):
+        with sentry_sdk.start_span(name=f"invoke_agent {name}", attributes=attributes) as current:
+            if name == "Judge" and current.sampled and (ids := _JUDGE_IDS.get()) is not None:
+                ids.update(trace_id=current.trace_id, judge_span_id=current.span_id)
             yield
 
 

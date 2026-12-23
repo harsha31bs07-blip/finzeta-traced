@@ -638,7 +638,8 @@ function companyHtml(d, c) {
       <div class="views">${f.views.map((v) => `<div class="view"><div class="who">${esc(v.agent)}
         <span class="pill ${v.stance === "up" ? "ok" : v.stance === "down" ? "bad" : ""}">${esc(v.stance)}</span></div>
         <p>${withCites(v.argument)}</p>${v.challenge ? `<div class="challenge">Challenge ${withCites(v.challenge)}</div>` : ""}</div>`).join("")}</div></details>
-      <h3>Judge</h3>${ruledBy(f)}<p>${withCites(f.thesis)}</p>
+      <h3>Judge</h3>${ruledBy(f)}${f.trace_id ? `<button type="button" class="cite" data-receipt aria-haspopup="dialog">Who signed this?</button>` : ""}
+      <p>${withCites(f.thesis)}</p>
       <dl class="kv"><dt>Strongest objection</dt><dd>${withCites(f.strongest_objection) || "<span class='sub'>No objection backed by a verified claim.</span>"}${computedNote(f, "strongest_objection")}</dd>
         <dt>What would change the call</dt><dd>${withCites(f.what_would_change) || "<span class='sub'>No trigger backed by a verified claim.</span>"}${computedNote(f, "what_would_change")}</dd>
         <dt>Decisive evidence</dt><dd>${withCites(f.decisive_claim_ids.map((id) => `[${id}]`).join(" ")) || "None"}</dd>
@@ -655,7 +656,8 @@ function companyHtml(d, c) {
 // Wire the panel's citation buttons, Close button and Listen buttons (speech only ever starts on a click).
 function bindCompany(sec, d, c) {
   const f = d.forecast, e = d.explanation || {};
-  sec.querySelectorAll(".cite").forEach((b) => (b.onclick = () => showClaim(b.dataset.claim)));
+  sec.querySelectorAll(".cite[data-claim]").forEach((b) => (b.onclick = () => showClaim(b.dataset.claim)));
+  sec.querySelector("[data-receipt]")?.addEventListener("click", showReceipt);
   sec.querySelector("[data-close-company]").onclick = () => closeCompany(c);
   sec.querySelector("[data-watch]").onclick = (e) => toggleWatch(e.currentTarget.dataset.watch);
   sec.querySelector("[data-copy-link]").onclick = async (e) => {
@@ -681,6 +683,59 @@ function bindCompany(sec, d, c) {
     listen.textContent = L.listen;
     listen.onclick = () => speak(summary, L.tag, note);
   });
+}
+
+// Compare against the verdict the reader has open. A failed attempt never supplies a signature.
+function receiptText(f, record) {
+  if (record.unavailable) return ["Sentry's record is unavailable. Try again later.", ""];
+  if (!record.calls.length || record.trace_id !== f.trace_id || record.judge_span_id !== f.judge_span_id)
+    return ["No record for this verdict.", ""];
+  const models = f.verdict ? [f.sign_1_model, f.sign_2_model] : [f.judge_model];
+  // A trace still arriving can contain only the second signer's calls.
+  const secondOnly = f.verdict && record.calls.every((c) => c.signature === 1 && c.requested_model === f.sign_2_model);
+  const differences = [], lines = [];
+  let complete = true;
+  models.forEach((model, i) => {
+    const calls = record.calls.filter((c) => secondOnly ? i === 1 : c.signature === i + 1);
+    const last = calls.at(-1);
+    if (!model || !last?.response_model || last.status !== "ok" || f[`sign_${i + 1}_lean`] === "no answer")
+      complete = false;
+    else if (last.response_model !== model)
+      differences.push(`The record says ${last.response_model}. The page said ${model}.`);
+    if (models.length > 1) lines.push(i ? "Second signature" : "First signature");
+    if (!last) lines.push("No call recorded for this signature.", "");
+    for (const c of calls) {
+      const when = new Date(c.timestamp).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
+      if (c.judge_requested && c.judge_requested !== c.requested_model) lines.push(`Wanted: ${c.judge_requested}`);
+      lines.push(`Asked: ${c.requested_model || "not recorded"}`,
+        `Answered: ${c.response_model || (c.status === "ok" ? "not recorded" : `nobody (${c.status || "no status"})`)}`,
+        `${when} IST, took ${(c.duration_ms / 1000).toFixed(1)} s`);
+      if (c.input_tokens != null && c.output_tokens != null)
+        lines.push(`Read ${c.input_tokens.toLocaleString("en-GB")} tokens, wrote ${c.output_tokens.toLocaleString("en-GB")}`);
+      lines.push("");
+    }
+  });
+  lines.push(`Sentry trace ${record.trace_id}`);
+  const summary = differences.join(" ") || (complete ? "Sentry's record matches this page." : "The record cannot confirm every signature.");
+  const copied = record.recorded_on && new Date(`${record.recorded_on}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+  return [summary + (copied ? ` Copied from Sentry on ${copied}.` : ""), lines.join("\n")];
+}
+
+async function showReceipt() {
+  const request = ++sourceRequest, company = CURRENT;
+  showError("#page-error", "");
+  try {
+    const record = await api(`/api/receipt/${encodeURIComponent(company.forecast.company)}`);
+    if (request !== sourceRequest || company !== CURRENT || $("#company").hidden) return;
+    const [summary, text] = receiptText(company.forecast, record);
+    $("#src-title").textContent = `Who signed this? · ${company.forecast.company}`;
+    $("#src-meta").textContent = summary;
+    $("#src-text").textContent = text;
+    $("#source").showModal();
+    $("#src-text").scrollTop = 0;
+  } catch (err) {
+    if (request === sourceRequest && company === CURRENT) showError("#page-error", `Could not open source: ${err.message}`);
+  }
 }
 
 async function showClaim(id) {

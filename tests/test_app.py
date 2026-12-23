@@ -31,6 +31,8 @@ def test_state_and_company(client):
     assert len(s["forecasts"]) == 8 and s["portfolio"]["checks"]["ok"]
     assert {b["status"] for b in s["blocked"]} >= {"injection", "unverified", "hype"}
     c = client.get("/api/company/S01").json()
+    assert c["forecast"]["trace_id"] == c["forecast"]["judge_span_id"] == ""
+    assert client.get("/api/receipt/S01").json() == {"calls": []}
     pid = c["claims"][0]["citations"][0]["passage_id"]
     p = client.get("/api/passage/" + quote(pid, safe="")).json()
     assert p["doc"]["doc_id"] == pid.split("#")[0]

@@ -21,6 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from . import agents
 from .pipeline import SIGNATURE_FIELDS, TARGET, CompanyResult, Desk, DeskForecast, FeedBusyError
 from .portfolio import LIMITS
+from .receipt import receipt
 from .schemas import Claim, DocStatus, Document, Kind
 from .verify import citation_span, source_url
 from .voice import MAX_AUDIO, MAX_TEXT, Voice, VoiceError
@@ -183,19 +184,30 @@ def _gap_fill(forecast: dict, claims: list[dict], metrics: list[dict]) -> dict:
     return {**out, "computed": computed}
 
 
-@app.get("/api/company/{company}")
-def company(company: str):
-    """Return one company's forecast, claims, metrics and explanation."""
+def _company_result(company: str) -> tuple[Desk | None, CompanyResult]:
     d = DESK
     if d is None and app.state.saved is not None:
         r = app.state.saved[1].get(company)
-        metrics = []
     else:
         d = d or _ready_desk()
         r = d.results.get(company)
-        metrics = d.metrics.get(company, [])
     if r is None:
         raise HTTPException(404, "unknown company")
+    return d, r
+
+
+@app.get("/api/receipt/{company}")
+def judge_receipt(company: str):
+    """Return Sentry's record for the current verdict, including during saved-dashboard startup."""
+    _, r = _company_result(company)
+    return receipt(r.forecast.trace_id, r.forecast.judge_span_id)
+
+
+@app.get("/api/company/{company}")
+def company(company: str):
+    """Return one company's forecast, claims, metrics and explanation."""
+    d, r = _company_result(company)
+    metrics = d.metrics.get(company, []) if d else []
     claims, metrics = [c.model_dump() for c in r.claims], [m.model_dump() for m in metrics]
     return {
         "forecast": _gap_fill(r.forecast.model_dump(), claims, metrics),

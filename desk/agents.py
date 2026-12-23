@@ -199,11 +199,6 @@ class Signatures(BaseModel):
         return {"disagreed": "The two judges disagreed", "one answer": "Only one judge answered"}.get(self.verdict, "")
 
 
-def unsigned(reason: str) -> None:
-    """Turn the Judge's span red. The quota demo switches this off to show the desk as it was."""
-    tracing.failed(reason)
-
-
 def combine_verdicts(first: JudgeOut | None, second: JudgeOut | None) -> tuple[JudgeOut, str]:
     """Require matching leans and take the weaker of the two signatures."""
     if first is None and second is None:
@@ -296,13 +291,11 @@ def judge(
         else:
             j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
         tracing.note(lean=j.lean, strength=j.strength, decisive_claims=len(j.decisive_claim_ids))
-        # A fallback that works leaves every call green. The verdict must not be: it lacks the signature it needs.
+        # A stand-in's verdict is not an error: on trial the stand-ins judged well. But the trace must say who ruled.
         if isinstance(used, str):
             tracing.note(stand_in=is_stand_in(used))
-            if is_stand_in(used):
-                unsigned("stand_in")
         elif used.verdict == "one answer":
-            unsigned("one_signature")
+            tracing.failed("one_signature")
     # Preserve the original probability supplied to the cached explanation prompt.
     valid = [
         cid

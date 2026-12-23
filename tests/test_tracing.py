@@ -170,7 +170,7 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
 
     # the README counts verdicts by these attributes of the judge's agent span
     verdict = [s for s in spans if s.get("sentry.op") == "gen_ai.invoke_agent" and s["gen_ai.agent.name"] == "Judge"]
-    assert [(s["status"], s["error.type"]) for s in verdict] == [("error", "stand_in")]  # not green: the judge was away
+    assert [s["status"] for s in verdict] == ["ok"] and "error.type" not in verdict[0]  # it worked; who ruled is below
     assert verdict[0]["finzeta.model_requested"] == llm.STRONG_MODEL
     assert verdict[0]["finzeta.model_used"] == judge[-1]["gen_ai.request.model"]
     assert verdict[0]["finzeta.cache_hit"] is False
@@ -178,6 +178,8 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
     # and the reader of the forecast is told the same
     forecast = desk.results["S01"].forecast
     assert forecast.judge_stand_in and forecast.judge_model == verdict[0]["finzeta.model_used"]
+    (span,) = [s for s in sentry.spans if s["name"] == "invoke_agent Judge"]
+    assert (forecast.trace_id, forecast.judge_span_id) == (span["trace_id"], span["span_id"])
 
     # the broken answer cost tokens that the desk's own meter never counted
     seen = sum(s.get("gen_ai.usage.input_tokens", 0) for s in chats)
@@ -389,8 +391,8 @@ def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
     assert "parse ViewOut  ERROR" in out and "Spent on an unusable answer: 125." in out
     judge = out.split("invoke_agent Judge")[1].split("explain S01")[0]
     assert (
-        judge.startswith("  ERROR stand_in")
-        and judge.count("ERROR") == 3
+        judge.startswith("\n")  # the verdict itself is no error
+        and judge.count("ERROR") == 2
         and f"[answers for {llm.STRONG_MODEL}]" in judge.splitlines()[-1]
     )
 
