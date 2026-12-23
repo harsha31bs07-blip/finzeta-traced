@@ -458,6 +458,27 @@ def test_the_page_says_when_a_stand_in_made_the_call():
     assert "1 of the 2 calls" in out["some"]
 
 
+def test_the_page_explains_both_signatures():
+    script = """
+    const esc = String;
+    HELPERS
+    const f = { sign_1_model: "A", sign_2_model: "B", sign_1_lean: "lower", sign_2_lean: "lower" };
+    const text = (verdict, votes) => ruledBy({ ...f, verdict, ...votes }).replace(/<[^>]+>/g, "");
+    const lite = { judge_model: "A", judge_stand_in: true };
+    console.log(JSON.stringify([
+      text("agreed"), text("disagreed", { sign_2_lean: "keep" }),
+      text("one answer", { sign_2_lean: "no answer" }), text("one answer", { sign_1_lean: "no answer" }),
+      standInNote([lite, { ...lite, verdict: "agreed" }])
+    ]));
+    """.replace("HELPERS", _js_functions("ruledBy", "standInNote"))
+    agreed, split, first, second, note = _node(script)
+    assert agreed == "Two signatures: A and B both said lower."
+    assert split == "The judges disagreed: A said lower, B said keep. So the odds stay."
+    assert first == "Only A answered. One signature is not enough, so the odds stay."
+    assert second == "Only B answered. One signature is not enough, so the odds stay."
+    assert "1 of the 1 calls" in note
+
+
 def test_feed_already_reflected_lines_do_not_name_the_rbi_for_a_company_filing():
     feed = JS.split("const FEED_INDIC", 1)[1].split("// Language switch", 1)[0]
     lines = [line for line in feed.splitlines() if '"already reflected"' in line]

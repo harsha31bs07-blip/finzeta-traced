@@ -484,13 +484,22 @@ function bindIndicSwitch(root, show) {
 // A trigger or objection the judge left empty is filled by the desk from its own numbers; say so.
 // Which model wrote the verdict. Forecasts saved before Dec 22 2026 do not say.
 function ruledBy(f) {
+  if (f.verdict) {
+    const a = esc(f.sign_1_model), b = esc(f.sign_2_model), lean = esc(f.sign_1_lean);
+    if (f.verdict === "agreed")
+      return `<p class="sub"><span class="pill ok">Two signatures:</span> ${a} and ${b} both said ${lean}.</p>`;
+    if (f.verdict === "disagreed")
+      return `<p class="sub"><span class="pill warn">The judges disagreed:</span> ${a} said ${lean}, ${b} said ${esc(f.sign_2_lean)}. So the odds stay.</p>`;
+    if (f.verdict === "one answer")
+      return `<p class="sub">Only ${lean === "no answer" ? b : a} answered. <span class="pill warn">One signature is not enough,</span> so the odds stay.</p>`;
+  }
   if (!f.judge_model) return "";
   return f.judge_stand_in
     ? `<p class="sub"><span class="pill warn">Stand-in</span> ${esc(f.judge_model)} made this call, not the judge's own model. Another model can decide differently.</p>`
     : `<p class="sub">Decided by the judge's own model, ${esc(f.judge_model)}.</p>`;
 }
 function standInNote(rows) {
-  const known = rows.filter((f) => f.judge_model), n = known.filter((f) => f.judge_stand_in).length;
+  const known = rows.filter((f) => f.judge_model && !f.verdict), n = known.filter((f) => f.judge_stand_in).length;
   return n ? ` A stand-in model made ${n} of the ${known.length} calls, not the judge's own model.` : "";
 }
 const computedNote = (f, field) => (f.computed || []).includes(field) ? ' <span class="sub">(computed by the desk, not written by the judge)</span>' : "";

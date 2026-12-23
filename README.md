@@ -120,6 +120,19 @@ Prompts and answers are sent, because they quote public filings. `tracing._clean
 numbers, API keys, local folders and the command line. It works by pattern, so an oddly written phone number from a public filing can slip through.
 Web visitors are not traced.
 
+### Two signatures
+
+A verdict should not depend on which model had a free slot. With `DESK_SIGNATURES=2` the desk asks two models the same
+question, `gemini-3.1-flash-lite` and `gemini-3.5-flash-lite`, and neither may stand in for the other. The odds move
+only if both lean the same way, and then by the weaker of the two. If they disagree, or only one answers, the odds stay
+where the statistical model put them and the page says why. The default is `1`, the single judge.
+
+This makes a verdict steadier. It does not make it right.
+
+The Judge span carries `finzeta.verdict` (`agreed`, `disagreed` or `one answer`) and who said what:
+`finzeta.sign_1_model`, `finzeta.sign_1_lean`, `finzeta.sign_2_model`, `finzeta.sign_2_lean`. To see every disagreement:
+`span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge finzeta.verdict:disagreed`.
+
 ### What the traces showed
 
 In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by

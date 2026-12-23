@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pandas as pd
 import sentry_sdk
+from pydantic import model_serializer
 
 from . import agents, guard, portfolio, quant, skeptic, tracing
 from .data import Market
@@ -70,13 +71,25 @@ def _failure_reason(e: Exception) -> str:
     return type(e).__name__
 
 
-class DeskForecast(Forecast):
+SIGNATURE_FIELDS = set(agents.Signatures.model_fields)
+
+
+class DeskForecast(Forecast, agents.Signatures):
     """A forecast plus the cap on the agents' adjustment and the reason for it."""
 
     adjustment_cap: float = 0.0
     adjustment_reason: str = "No judge decision available"
     judge_model: str = ""  # the model that wrote the verdict; empty without one, and in runs before Dec 22 2026
     judge_stand_in: bool = False  # it was not the judge's own model
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler) -> dict:
+        """Keep the original output shape when the desk used one judge."""
+        data = handler(self)
+        if not self.verdict:
+            for name in SIGNATURE_FIELDS:
+                data.pop(name, None)
+        return data
 
 
 def _warm(fn: Callable, *args):
@@ -254,12 +267,15 @@ class Desk:
             tier_of = {
                 c.claim_id: min((self.store.docs[x.doc_id].tier for x in c.citations), default=1) for c in verified
             }
-            j, prompt_adj, judge_model = agents.judge(
+            j, prompt_adj, author = agents.judge(
                 self.llm, company, float(row.p_base), float(row.base_rate), verified, mets, views, tier_of
             )
+            judge_model = author if isinstance(author, str) else ""
+            votes = author if isinstance(author, agents.Signatures) else None
+            computed = votes is not None and votes.computed_thesis
             explanation_inputs = (
                 round(agents.adjust(float(row.p_base), prompt_adj), 4),
-                agents.prompt_thesis(j.thesis, verified, mets),
+                j.thesis if computed else agents.prompt_thesis(j.thesis, verified, mets),
             )
             adj, cap, reason, decisive = agents.adjustment_gate(j, verified, self.store.docs, screening)
             p_final = agents.adjust(float(row.p_base), adj)
@@ -279,8 +295,9 @@ class Desk:
                     "adjustment_reason": reason,
                     "judge_model": judge_model,
                     "judge_stand_in": is_stand_in(judge_model),
+                    **(votes.model_dump() if votes else {}),
                     "direction": "outperform" if p_final >= EVEN_ODDS else "underperform",
-                    "thesis": display(j.thesis),
+                    "thesis": j.thesis if computed else display(j.thesis),
                     "decisive_claim_ids": decisive,
                     "strongest_objection": display(j.strongest_objection),
                     "what_would_change": display(j.what_would_change),
@@ -1029,6 +1046,7 @@ class Desk:
                     "decisive_claims": " ".join(f.decisive_claim_ids),
                     "judge_model": f.judge_model,
                     "judge_stand_in": f.judge_stand_in if f.judge_model else "",
+                    **f.model_dump(include=SIGNATURE_FIELDS),
                     "thesis": f.thesis,
                 }
             )

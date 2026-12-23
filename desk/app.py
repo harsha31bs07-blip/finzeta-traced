@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from . import agents
-from .pipeline import TARGET, CompanyResult, Desk, DeskForecast, FeedBusyError
+from .pipeline import SIGNATURE_FIELDS, TARGET, CompanyResult, Desk, DeskForecast, FeedBusyError
 from .portfolio import LIMITS
 from .schemas import Claim, DocStatus, Document, Kind
 from .verify import citation_span, source_url
@@ -80,6 +80,7 @@ def _forecast_rows(results: dict[str, CompanyResult], weights) -> list[dict]:
                 "adjustment_reason": getattr(f, "adjustment_reason", ""),
                 "judge_model": getattr(f, "judge_model", ""),
                 "judge_stand_in": getattr(f, "judge_stand_in", False),
+                **f.model_dump(include=SIGNATURE_FIELDS),
                 "direction": f.direction,
                 "weight": float(weights.get(c, 0.0)),
                 "headline": r.explanation.get("headline", ""),
