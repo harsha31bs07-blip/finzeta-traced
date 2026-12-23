@@ -170,7 +170,7 @@ def test_trace_shows_agents_models_tools_and_tokens(run):
 
     # the README counts verdicts by these attributes of the judge's agent span
     verdict = [s for s in spans if s.get("sentry.op") == "gen_ai.invoke_agent" and s["gen_ai.agent.name"] == "Judge"]
-    assert [s["status"] for s in verdict] == ["ok"]
+    assert [(s["status"], s["error.type"]) for s in verdict] == [("error", "stand_in")]  # not green: the judge was away
     assert verdict[0]["finzeta.model_requested"] == llm.STRONG_MODEL
     assert verdict[0]["finzeta.model_used"] == judge[-1]["gen_ai.request.model"]
     assert verdict[0]["finzeta.cache_hit"] is False
@@ -388,7 +388,7 @@ def test_the_demo_shows_the_failed_answer_and_its_tokens(capsys):
     out = capsys.readouterr().out
     assert "parse ViewOut  ERROR" in out and "Spent on an unusable answer: 125." in out
     judge = out.split("invoke_agent Judge")[1].split("explain S01")[0]
-    assert judge.count("ERROR") == 2 and f"[answers for {llm.STRONG_MODEL}]" in judge.splitlines()[-1]
+    assert judge.startswith("  ERROR stand_in") and judge.count("ERROR") == 3 and f"[answers for {llm.STRONG_MODEL}]" in judge.splitlines()[-1]
 
 
 def test_a_failed_model_call_says_why(sentry, monkeypatch):

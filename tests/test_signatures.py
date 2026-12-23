@@ -104,6 +104,9 @@ def test_two_votes_on_one_trace(two, monkeypatch, capture, tmp_path, a, b, state
     spans = [test_tracing.attrs(s) for s in capture.spans if s["name"] == "invoke_agent Judge"]
     (judge,) = spans
     assert not {"finzeta.stand_in", "finzeta.model_requested", "finzeta.model_used", "finzeta.cache_hit"} & judge.keys()
+    (status,) = [s["status"] for s in capture.spans if s["name"] == "invoke_agent Judge"]
+    assert status == ("error" if state == "one answer" else "ok")
+    assert judge.get("error.type") == ("one_signature" if state == "one answer" else None)
     votes = {"verdict": state, "sign_1_model": A, "sign_1_lean": a, "sign_2_model": B, "sign_2_lean": b}
     assert {k: judge[f"finzeta.{k}"] for k in votes} == votes
     chats = [test_tracing.attrs(s) for s in capture.spans if s["name"].startswith("chat")]

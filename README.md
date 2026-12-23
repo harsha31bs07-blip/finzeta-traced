@@ -135,7 +135,10 @@ The Judge span carries `finzeta.verdict` (`agreed`, `disagreed` or `one answer`)
 
 ### What the traces showed
 
-In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge span.status:ok` and group by
+Since Dec 23 a verdict is only green if the right judge signed it: a stand-in's verdict has the status `error` with `error.type:stand_in`, and one
+with a single signature `error.type:one_signature`. The calls themselves stay green, because they worked.
+
+In Sentry's trace explorer, filter `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used` and group by
 `finzeta.model_used`: one span per accepted verdict. Add
 `tags[finzeta.cache_hit,boolean]:false` to this agent query when a run reuses a `DESK_CACHE`; chat spans have no such flag. (Sentry finds a yes/no
 attribute only in this form: `finzeta.cache_hit:false` returns nothing.)

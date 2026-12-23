@@ -118,12 +118,12 @@ def note(**attributes: Any) -> None:
         current.set_attributes(_named(attributes))
 
 
-def failed(error: Exception) -> None:
-    """Mark the open span as failed when the desk handles the error and carries on."""
+def failed(error: Exception | str) -> None:
+    """Mark the open span as failed when the desk carries on: after an error it handled, or for a reason it names."""
     current = sentry_sdk.get_current_span()
     if current is not None:
         current.status = "error"
-        current.set_attribute("error.type", type(error).__name__)
+        current.set_attribute("error.type", error if isinstance(error, str) else type(error).__name__)
 
 
 @contextmanager

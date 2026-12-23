@@ -29,7 +29,7 @@ import httpx
 import pytest
 from google import genai
 
-from desk import llm, pipeline, tracing
+from desk import agents, llm, pipeline, tracing
 
 from . import test_tracing as fixture
 from .synthetic import SECTORS, market
@@ -138,6 +138,8 @@ def analyse(run: str, folder: Path, patch: pytest.MonkeyPatch) -> None:
     clock = Clock()
     patch.setattr(llm, "time", SimpleNamespace(sleep=clock.sleep, monotonic=lambda: clock.now, time=lambda: clock.now))
     patch.setattr(llm, "FALLBACKS", RUNS[run])
+    if run == next(iter(RUNS)):  # the desk as it was: a stand-in's verdict looked fine in the trace
+        patch.setattr(agents, "unsigned", lambda reason: None)
     patch.setattr(pipeline, "ThreadPoolExecutor", clock.pool)
     patch.setattr(tracing, "RUN_ID", f"{tracing.RUN_ID}-{run}")  # the two runs are separate conversations
     for module in [m for name, m in sys.modules.items() if name.startswith("desk.")]:
