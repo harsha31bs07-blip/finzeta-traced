@@ -16,6 +16,7 @@ from desk.receipt import Chat
 
 DOCS = Path(__file__).parent.parent / "docs"
 JUDGE = {"gemini-3.5-flash", "gemini-3.6-flash"}
+LATER = {"trace_id", "timestamp", "model", "lean"}  # the judge's answer, when it came back to this file
 STAND_INS = {"gemini-3.1-flash-lite", "gemini-3.5-flash-lite"}
 
 
@@ -104,6 +105,37 @@ def test_the_page_itself_counts_the_same(runs):
     assert days[5][1] == 14
 
 
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_the_page_counts_what_the_judge_said_later(runs):
+    counting = (DOCS / "page.js").read_text(encoding="utf-8").partition("function drawDays")[0]
+
+    def says(environment, answers):
+        """The sentence of the page when the judge has given these answers, by company."""
+        run = json.loads(json.dumps(runs[environment]))
+        for v in run["verdicts"]:
+            v.pop("later", None)
+            if v["company"] in answers:
+                v["later"] = {"lean": answers[v["company"]], "timestamp": "2026-12-25T20:00:00Z"}
+        code = f"globalThis.window = {{ SIGNED: {json.dumps([run])} }};\n{counting}\nconsole.log(cameBack(RUNS[0]));"
+        out = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8", check=True)
+        return out.stdout.strip()
+
+    first = {v["company"]: v["leans"][0] for v in runs["before"]["verdicts"]}
+    assert says("before", {}) == says("before", {"ONGC": "keep"}) == ""  # the control alone tells nothing
+    text = says("before", first | {"ITC": "keep", "ONGC": "keep"})
+    assert text.startswith("On 26 December the judge came back. It read all 12 files")  # the day in India
+    assert "the same as the stand-in on 11, and something else on 1." in text
+    assert text.endswith("about the 3 it had signed itself: the same on 2.")
+    text = says("before", {"INFY": "keep", "LT": "keep"})
+    assert "It read 2 of the 12 files" in text and text.endswith("the same as the stand-in on 2.")
+
+
+def test_the_picture_of_sentry_is_the_run_of_the_replay():
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    assert page.count('"sentry-infy.png"') == 2 and "19 model calls, 4 errors" in page  # as the replay counts them
+    assert (DOCS / "sentry-infy.png").read_bytes()[16:24] == (875).to_bytes(4, "big") + (1585).to_bytes(4, "big")
+
+
 def test_a_stand_in_record_without_a_try_follows_a_failure(runs):
     """The page says of these cards that earlier calls to the judge's model had failed."""
     for run in list(runs.values())[:5]:
@@ -163,7 +195,8 @@ def test_the_copy_holds_only_public_fields(runs):
         assert set(run) == {"day", "environment", "verdicts", "judge_model_calls"}
         assert all(set(c) - {"code"} == {"agent", "at", "took", "ok"} for c in run["judge_model_calls"])
         for v in run["verdicts"]:
-            assert set(v) == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
+            assert set(v) - {"later"} == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
+            assert set(v.get("later", LATER)) == LATER
             assert re.fullmatch("[0-9a-f]{32}", v["trace_id"]) and re.fullmatch("[0-9a-f]{16}", v["judge_span_id"])
             assert set(v["leans"]) <= {"keep", "lower", "raise"}
             for call in v["calls"]:

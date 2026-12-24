@@ -23,6 +23,7 @@
     <h2 id="ask" tabindex="-1"></h2>
     <p id="score" hidden></p>
     <p id="note"></p>
+    <p id="back" hidden></p>
     <ul class="cards" id="cards"></ul>
     <div class="actions" id="actions" hidden><button type="button" class="main" id="reveal">Ask Sentry</button><span id="picked" aria-hidden="true"></span></div>
     <p class="sr" role="status" id="status"></p>
@@ -43,6 +44,10 @@
       <ol id="watch-list" hidden tabindex="0" aria-label="Agents, model calls and tool calls of this run"></ol>
     </div>
     <p class="sub" id="watch-source"></p>
+    <figure>
+      <a href="sentry-infy.png"><img src="sentry-infy.png" width="875" height="1585" decoding="async" alt="The same run in Sentry: 19 model calls, 4 errors. The skeptic's first three calls are answered by gemini-3.6-flash, the judge's model. At the bottom the Judge is answered by gemini-3.5-flash-lite."></a>
+      <figcaption class="sub">The same run on Sentry's own screen. Open the picture to see all of it.</figcaption>
+    </figure>
   </section>
   <section class="about">
     <h2>What this page is</h2>

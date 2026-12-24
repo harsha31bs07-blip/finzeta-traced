@@ -42,12 +42,14 @@ def world(sentry, monkeypatch, tmp_path):  # noqa: F811
             sleep=lambda s: setattr(clock, "now", clock.now + s), time=lambda: clock.now, monotonic=lambda: clock.now
         ),
     )
-    w = SimpleNamespace(judge=503, lean="lower", calls=[], change=lambda rows: rows, pages=1, clock=clock)
+    w = SimpleNamespace(cut=[], judge=503, lean="lower", calls=[], change=lambda rows: rows, pages=1, clock=clock)
 
     def google(request):
         model = request.url.path.split("/")[-1].split(":")[0]
         w.calls.append((model, json.loads(request.content)))
         if model != llm.STRONG_MODEL:
+            if w.cut:
+                return reply([{"text": '{"lean": "ra'}], w.cut.pop())
             return reply([{"text": json.dumps(verdict("keep"))}], model)
         if isinstance(w.judge, int):
             message = SPENT if w.judge == 429 else "overloaded, key fake-gemini-key"
@@ -230,6 +232,24 @@ def test_only_stand_ins_wait_and_the_judges_own_verdicts_are_a_control(world, mo
     world.calls.clear()
     assert countersign.run("before", own=True) is True and not world.calls
     assert "Left out" not in capsys.readouterr().out
+
+
+def test_a_cut_off_answer_signs_nothing(world):
+    world.cut = ["gemini-3.5-flash-lite"]  # its call is ok, but the answer broke off: the desk asked the other one
+    sign(world, "S01")
+    chats = [s for s in world.spans if s["name"].startswith("chat") and s["status"] == "ok"]
+    models = [attrs(s)["gen_ai.response.model"] for s in chats]
+    assert models == ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    found, _ = countersign.cases("before")
+    assert [(c.first_model, c.first_lean) for c in found] == [(models[1], "keep")]
+
+
+def test_a_verdict_without_our_names_does_not_wait(world):
+    sign(world, "S01")
+    world.change = lambda rows: [{**r, "finzeta.model_requested": None} for r in rows]
+    assert countersign.cases("before") == ([], 0)
+    world.change = lambda rows: [{**r, "finzeta.lean": None} for r in rows]  # the judge span failed in the end
+    assert countersign.cases("before") == ([], 0)
 
 
 def test_every_page_is_read_once(world):

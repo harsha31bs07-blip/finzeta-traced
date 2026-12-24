@@ -79,6 +79,10 @@ section + section { margin-top: 44px; }
 .wait i { position: absolute; inset: 0 auto 0 0; min-width: 3px; border-radius: 3px; background: var(--proof); }
 .agent .wait i { background: var(--edge); }
 .bad .wait i { background: var(--alarm); }
+figure { margin: 22px 0 0; max-width: 560px; }
+figure a { display: block; border-radius: 5px; border: 1px solid var(--line); overflow: hidden; }
+figure img { display: block; width: 100%; height: auto; aspect-ratio: 875 / 540; object-fit: cover; object-position: top; } /* down to the first refused call; the link opens the rest */
+#record h3 { font: 700 19px/1.2 var(--serif); margin: 24px 0 0; }
 code { font-size: .88em; overflow-wrap: anywhere; }
 .about { border-top: 1px solid var(--line); padding-top: 26px; }
 .sub { color: var(--muted); font-size: 15px; }

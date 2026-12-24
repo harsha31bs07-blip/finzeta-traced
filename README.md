@@ -159,6 +159,29 @@ python -m desk serve --companies INFY
 The token stays on the server. A forecast made without tracing, like the saved ones in `outputs/`, has no trace and so no button. A verdict that
 came from the cache made no model call, so there is no record to show. A new verdict needs about two minutes to arrive in Sentry.
 
+### The judge comes back
+
+A trace keeps the whole file that a verdict was based on. So when the judge's own model was missing and a stand-in signed, the
+judge can still rule on exactly that file, later:
+
+```bash
+python -m desk countersign --environment before --list   # who signed, and which verdicts wait; no model call
+python -m desk countersign --environment before          # ask the judge's own model, once per file
+```
+
+`before` is the `SENTRY_ENVIRONMENT` of the run. It needs the settings of [Who signed this?](#who-signed-this): the three `SENTRY_*`
+settings to read, `SENTRY_DSN` to record the answers and `GEMINI_API_KEY`. `--start` and `--end` (UTC) pick one run, and `--own` asks again about the verdicts that the judge signed itself, as a control.
+
+- **It reads only Sentry.** The file comes from `gen_ai.system_instructions` and `gen_ai.input.messages` of the call that signed. If a trace
+  holds only a part of it, or a masked phone number or e-mail address, that verdict is left out and counted.
+- **Nobody stands in this time.** Only the judge's own model is asked. When its free calls are used up, or Google is overloaded, the
+  command stops; the next run goes on where it stopped, because Sentry already holds the answers.
+- **The answer is a new Judge span** in the environment `countersign`, in a trace of its own. It has a span link to the first verdict, shares its conversation and
+  carries `finzeta.countersigns` (the id of the first Judge span), `finzeta.first_model`, `finzeta.first_lean`, `finzeta.lean` and
+  `finzeta.same_lean`. To see where the judge says something else: `has:finzeta.countersigns tags[finzeta.same_lean,boolean]:false`.
+- **The first verdict stays.** The odds on the page do not move. "Who signed this?" shows both answers. That the judge says something else does not mean
+  that it is right.
+
 ### Put a judge on trial
 
 ```bash

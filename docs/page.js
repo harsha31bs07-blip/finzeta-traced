@@ -32,6 +32,16 @@ const signers = (v) => [1, 2].map((n) => v.calls.filter((c) => c.signature === n
 const byJudge = (v) => signers(v).some((m) => JUDGE.includes(m));
 const twoSign = (run) => run.verdicts.some((v) => v.leans.length === 2);
 const own = (run) => run.verdicts.filter(byJudge).length;
+// Days later the judge's own model read the same file out of the trace. "later" is what it said then.
+const same = (list) => list.filter((v) => v.later.lean === v.leans[0]).length;
+function cameBack(run) {
+  const waited = run.verdicts.filter((v) => !byJudge(v)), list = waited.filter((v) => v.later), control = run.verdicts.filter((v) => byJudge(v) && v.later);
+  if (!list.length) return "";
+  const n = same(list), files = list.length === waited.length ? `all ${list.length} files` : `${list.length} of the ${waited.length} files`;
+  return `On ${laterDay(list[0].later)} the judge came back. It read ${files} that stand-ins had signed, straight out of their traces. It said the same as the stand-in on ${n}${n < list.length ? `, and something else on ${list.length - n}` : ""}.`
+    + (control.length ? ` I also asked it again about ${control.length === 1 ? "the one it had" : `the ${control.length} it had`} signed itself: the same on ${same(control)}.` : "");
+}
+const laterDay = (later) => new Date(later.timestamp).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" });
 const agreed = (run) => run.verdicts.filter((v) => new Set(v.leans).size === 1).length;
 
 function drawDays() {
@@ -53,6 +63,7 @@ function card(v, i) {
   if (state.shown) {
     if (two) foot.append(el("span", v.leans[0] === v.leans[1] ? "2 signed, agreed" : "2 signed, disagreed", v.leans[0] === v.leans[1] ? "guess" : "standin"));
     else foot.append(byJudge(v) ? el("span", "the judge", "judge") : el("span", "stand-in", "standin"));
+    if (v.later && !byJudge(v)) foot.append(el("span", v.later.lean === v.leans[0] ? "judge later: same" : `judge later: ${v.later.lean}`, v.later.lean === v.leans[0] ? "guess" : "judge"));
     if (state.run === 0 && state.guess.has(v.company)) foot.append(el("span", "your pick", "guess"));
     b.setAttribute("aria-haspopup", "dialog");
     b.onclick = () => { b.focus(); showRecord(v); }; // Safari does not focus a tapped button, and the closed record gives the focus back to it
@@ -97,6 +108,8 @@ function draw() {
   $("score").hidden = state.run !== 0;
   $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you: ok only means that some model answered. The trace could: on every call for a verdict my code writes the model I wanted, next to the one that answered.`;
   $("note").textContent = [NOTES[run.day], TRY[run.day] ?? "Tap a card to open Sentry's record."].filter(Boolean).join(" ");
+  $("back").textContent = cameBack(run);
+  $("back").hidden = !$("back").textContent;
   if (state.run === 0) {
     const down = el("a", "So where was the judge?");
     down.href = "#run";
@@ -161,6 +174,13 @@ function showRecord(v) {
     body.append(list);
   }
   body.append(el("p", `Sentry trace ${v.trace_id}. Copied on 24 December 2026.`, "trace"));
+  if (v.later) {
+    const list = el("dl"), line = (k, value) => list.append(el("dt", k), el("dd", value));
+    line("Answered", v.later.model);
+    line("Says", `${LEAN[v.later.lean].toLowerCase()}, ${v.later.lean === v.leans[0] ? "the same as" : "not the same as"} the first verdict`);
+    line("When", `${laterDay(v.later)}, ${new Date(v.later.timestamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" })} IST`);
+    body.append(el("h3", byJudge(v) ? "Asked again" : "The judge came back"), el("p", "It read the same file, taken out of the trace above. The first verdict stays as it was."), list, el("p", `Sentry trace ${v.later.trace_id}`, "trace"));
+  }
   $("record").showModal();
   $("record-title").focus();
 }

@@ -84,10 +84,11 @@ def cases(environment: str, *, own: bool = False, **period: str) -> tuple[list[C
         **period,
     )
     waited, signed, unreadable = [], [], 0
-    for r in answers:
-        verdict = asked.get((r["trace"], r["parent_span"]))  # with two signatures the parent is no Judge span
+    # The last answer signs: one before it was cut off. With two signatures the parent is no Judge span.
+    for key, r in {(r["trace"], r["parent_span"]): r for r in answers}.items():
+        verdict, wanted = asked.get(key), r["finzeta.model_requested"]
         stood_in = is_stand_in(r["gen_ai.response.model"])
-        if not verdict or is_stand_in(r["finzeta.model_requested"]) or not (stood_in or own):
+        if not verdict or not verdict["finzeta.lean"] or not wanted or is_stand_in(wanted) or not (stood_in or own):
             continue
         if (file := _file(r)) is None:
             unreadable += 1
