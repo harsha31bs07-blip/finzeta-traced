@@ -4,7 +4,6 @@ const RUNS = window.SIGNED, $ = (id) => document.getElementById(id);
 const JUDGE = ["gemini-3.5-flash", "gemini-3.6-flash"]; // asked for as 3.5, answers as 3.6: one model, one quota
 const LEAN = { keep: "Keep the odds", lower: "Lower the odds", raise: "Raise the odds" };
 const NOTES = {
-  "2026-12-17": "The old code. Other agents research, argue and explain with small models. When those were busy, they could borrow the judge's.",
   "2026-12-18": "With the fix: nobody but the judge may use the judge's model.",
   "2026-12-19": "The fix held, no other agent touched the judge's model. But Google was overloaded, then the day's calls ran out, and the judge was missing again.",
   "2026-12-20": "Same rule, a calmer day at Google.",
@@ -80,7 +79,7 @@ function headline(run) {
 
 function draw() {
   const run = RUNS[state.run];
-  $("days").hidden = !state.shown;
+  $("days").hidden = $("days-label").hidden = !state.shown;
   $("actions").hidden = state.shown;
   $("run").hidden = !state.shown || !run.judge_model_calls.length;
   $("cards").classList.toggle("shown", state.shown);
@@ -94,8 +93,13 @@ function draw() {
   $("ask").textContent = headline(run);
   const hits = run.verdicts.filter((v) => state.guess.has(v.company) && byJudge(v)).length;
   $("score").hidden = state.run !== 0;
-  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you. The trace could: every answer in it has two names, the model I asked for and the model that wrote it.`;
-  $("note").textContent = `${NOTES[run.day]} ${TRY[run.day] ?? "Tap a card to open Sentry's record."}`;
+  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you. The trace could: it keeps the model I wanted next to the model that answered.`;
+  $("note").textContent = [NOTES[run.day], TRY[run.day] ?? "Tap a card to open Sentry's record."].filter(Boolean).join(" ");
+  if (state.run === 0) {
+    const down = el("a", "So where was the judge?");
+    down.href = "#run";
+    $("note").append(" ", down);
+  }
   drawStrip(run);
 }
 
@@ -106,7 +110,7 @@ function drawStrip(run) {
   const answers = calls.filter((c) => c.ok), others = answers.filter((c) => c.agent !== "Judge").length, after = calls.length - 1 - calls.lastIndexOf(answers.at(-1));
   $("run-title").textContent = others ? "So where was the judge?" : "Who used the judge's model in this run?";
   $("run-note").textContent = others
-    ? `Google's free tier gives the judge's model 20 calls a day, and failed calls seem to count too. It gave ${answers.length} answers, and ${others} went to my own other agents. After that, ${after} more calls to it all failed.`
+    ? `Google's free tier gives the judge's model 20 calls a day, and some failed calls seem to count too. It gave ${answers.length} answers, and ${others} went to my own other agents: when their small models were busy, my old code let them use the judge's. After its last answer, ${after} more calls to it all failed.`
     : `Only the judge. ${answers.length} of its calls got an answer, ${calls.length - answers.length} failed.`;
   $("strip").replaceChildren(...rows.map(([name, list]) => {
     const row = el("div", null, "row"), track = el("div", null, "track");
@@ -129,15 +133,15 @@ function showRecord(v) {
   $("record-title").textContent = `Who signed this? ${v.name}`;
   const tried = v.calls.some((c) => JUDGE.includes(c.requested_model));
   $("record-sub").textContent = two ? "Two small models were asked, on purpose."
-    : byJudge(v) ? "The judge did. Google answers as gemini-3.6-flash when asked for gemini-3.5-flash. Both names share one quota, so both count as the judge."
+    : byJudge(v) ? "The judge did. When I call gemini-3.5-flash, Google names the answer gemini-3.6-flash, so both names count as the judge."
     : tried ? "Not the judge. Its model failed, and a stand-in signed."
-    : "Not the judge. Its model was not even tried: earlier calls to it had failed, so the app was letting it rest. A stand-in signed.";
+    : "Not the judge. Its model was not even tried: earlier calls to it had failed, so the app was skipping it for a while. A stand-in signed.";
   body.replaceChildren();
-  for (const c of v.calls) {
+  for (const [i, c] of v.calls.entries()) {
     const list = el("dl"), line = (k, value, cls) => list.append(el("dt", k), el("dd", value, cls));
     if (two) line("Signature", `${c.signature} of 2: ${LEAN[v.leans[c.signature - 1]].toLowerCase()}`);
-    if (c.judge_requested && c.judge_requested !== c.requested_model) line("Wanted", c.judge_requested);
-    line("Asked", c.requested_model);
+    if (!two && i === 0) line("Wanted", c.judge_requested); // the same for every try: compare it with the last "Answered"
+    line("Called", c.requested_model);
     if (c.status === "ok") line("Answered", c.response_model);
     else line("Answered", "nobody (error)", "nobody");
     const when = new Date(c.timestamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" });

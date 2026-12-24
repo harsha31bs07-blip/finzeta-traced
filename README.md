@@ -83,7 +83,7 @@ This is a simulation, so its counts are not those of the [real runs](#what-the-t
   2 workers and calls of 4 s and 60 s the judge gets its own model for 15 of the 15 verdicts; with 8 workers and calls of 2 s
   and 20 s, for 0 of the 15. The constants at the top of `tests/quota_demo.py` set them.
 - **The refusals.** The fake network counts a call that it refuses for the minute limit against the day's 20, like every other
-  call. The live runs suggest that failed calls count ([Dec 19](#what-the-traces-showed)), not whether a refusal does. With
+  call. The live runs suggest that some failed calls count ([Dec 19](#what-the-traces-showed)), not whether a refusal does. With
   `REFUSED_COUNT = False` the first run gives the judge its own model for 8 of the 15 verdicts instead of 5, and other agents get
   12 answers instead of 10.
 
@@ -234,7 +234,7 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   only waits given in seconds, so "retry in 23h5m33.9s" became a 30-second pause and another try. It now waits as long as Google says, and at least
   an hour once the daily quota is spent.
 - **The fix has a limit.** On Dec 19 Google's model was overloaded: 17 calls got a 503 and 4 hung until the server
-  disconnected. Failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
+  disconnected. Some failed calls appear to count towards the 20 as well, and the day's quota ran out after two answers. Since that
   run, a verdict calls its model at most twice, that model rests for a minute after an overload, and a silent call is dropped after 150 s.
 - **Dec 20 is the first run with those limits.** Two calls got a 503 and one was dropped at 150 s; two verdicts went to a Lite
   model. Google was also far less overloaded than on Dec 19, so this run does not show how much the limits helped.

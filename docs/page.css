@@ -25,7 +25,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .top .ok { background: #e1f0e6; color: #17603f; padding: 1px 8px; border-radius: 4px; }
 main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 50px; overflow-x: clip; }
 section + section { margin-top: 44px; }
-.days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; scroll-margin-top: 10px; }
+#days-label { margin: 0 0 8px; scroll-margin-top: 10px; }
+.days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
 .days button { flex: 1 1 96px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 7px 10px; text-align: left; line-height: 1.25; }
 .days b { display: block; font: 700 19px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
 .days button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -57,6 +58,8 @@ section + section { margin-top: 44px; }
 .time.end { right: 14px; }
 .key { font-size: 15px; display: flex; gap: 20px; color: var(--muted); }
 .key .dot { position: relative; display: inline-block; top: auto; margin: 0 4px 0 0; vertical-align: -1px; }
+#run { scroll-margin-top: 16px; }
+code { font-size: .88em; overflow-wrap: anywhere; }
 .about { border-top: 1px solid var(--line); padding-top: 26px; }
 .sub { color: var(--muted); font-size: 15px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }

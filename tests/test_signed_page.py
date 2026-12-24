@@ -86,6 +86,17 @@ def test_a_stand_in_record_without_a_try_follows_a_failure(runs):
         assert all(min(failed) < v["at"] for v in untried)
 
 
+def test_wanted_and_answered_tell_who_signed(runs):
+    """The page says so in one sentence. "Called" cannot tell: a stand-in answers under its own name."""
+    for run in list(runs.values())[:5]:
+        for v in run["verdicts"]:
+            assert {c["judge_requested"] for c in v["calls"]} == {"gemini-3.5-flash"}
+            last = [c for c in v["calls"] if c["status"] == "ok"][-1]
+            if last["response_model"] != "gemini-3.6-flash":
+                assert last["response_model"] == last["requested_model"]
+                assert last["response_model"] in STAND_INS
+
+
 def test_the_copy_holds_only_public_fields(runs):
     assert len(runs) == 6
     for run in runs.values():
