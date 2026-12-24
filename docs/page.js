@@ -110,7 +110,7 @@ function drawStrip(run) {
   const answers = calls.filter((c) => c.ok), others = answers.filter((c) => c.agent !== "Judge").length, after = calls.length - 1 - calls.lastIndexOf(answers.at(-1));
   $("run-title").textContent = others ? "So where was the judge?" : "Who used the judge's model in this run?";
   $("run-note").textContent = others
-    ? `Google's free tier gives the judge's model 20 calls a day, and some failed calls seem to count too. It gave ${answers.length} answers, and ${others} went to my own other agents: when their small models were busy, my old code let them use the judge's. After its last answer, ${after} more calls to it all failed.`
+    ? `Google's free tier gives the judge's model 20 calls a day, and some failed calls seem to count too. It gave ${answers.length} answers, and ${others} went to my own other agents, which research, argue and explain with small models. When those were busy, my old code let them use the judge's. After its last answer, ${after} more calls to it all failed.`
     : `Only the judge. ${answers.length} of its calls got an answer, ${calls.length - answers.length} failed.`;
   $("strip").replaceChildren(...rows.map(([name, list]) => {
     const row = el("div", null, "row"), track = el("div", null, "track");
@@ -133,6 +133,7 @@ function showRecord(v) {
   $("record-title").textContent = `Who signed this? ${v.name}`;
   const tried = v.calls.some((c) => JUDGE.includes(c.requested_model));
   $("record-sub").textContent = two ? "Two small models were asked, on purpose."
+    : byJudge(v) && v.calls.at(-1).requested_model !== v.calls[0].judge_requested ? "The judge did, called by its other name. When I call gemini-3.5-flash, Google names that answer gemini-3.6-flash too, so both count as the judge."
     : byJudge(v) ? "The judge did. When I call gemini-3.5-flash, Google names the answer gemini-3.6-flash, so both names count as the judge."
     : tried ? "Not the judge. Its model failed, and a stand-in signed."
     : "Not the judge. Its model was not even tried: earlier calls to it had failed, so the app was skipping it for a while. A stand-in signed.";
