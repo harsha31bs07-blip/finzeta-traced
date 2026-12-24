@@ -1,4 +1,4 @@
-// Copied from Sentry's API on 24 Dec 2026, read only: which model signed each verdict. No prompts and no answers.
+// Copied from Sentry's API on 24 Dec 2026, read only: which model signed each verdict. What it said (leans) comes from the app's saved answers. No prompts, no texts.
 window.SIGNED = [
 {"day":"2026-12-17","environment":"before","verdicts":[
 {"company":"BAJFINANCE","name":"Bajaj Finance","leans":["keep"],"trace_id":"4ff499e632174a7d91662b821c5088f5","judge_span_id":"91d120b6b91279e9","at":674.2,"calls":[{"signature":1,"judge_requested":"gemini-3.5-flash","requested_model":"gemini-3.5-flash","response_model":"gemini-3.5-flash","status":"error","timestamp":"2026-12-17T09:40:54Z","duration_ms":113,"input_tokens":null,"output_tokens":null},{"signature":1,"judge_requested":"gemini-3.5-flash","requested_model":"gemini-3.1-flash-lite","response_model":"gemini-3.1-flash-lite","status":"ok","timestamp":"2026-12-17T09:40:55Z","duration_ms":10042,"input_tokens":2275,"output_tokens":382}]},

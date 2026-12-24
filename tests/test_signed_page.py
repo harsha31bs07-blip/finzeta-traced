@@ -5,6 +5,8 @@ It may carry nothing but models, times, tokens and ids.
 
 import json
 import re
+import shutil
+import subprocess
 from collections import Counter
 from pathlib import Path
 
@@ -57,6 +59,31 @@ def test_two_signers_disagree_only_on_maruti(runs):
     assert len(verdicts) == 15 and not runs["two-signatures"]["judge_model_calls"]
     assert all(signers(v) == ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"] for v in verdicts)
     assert [(v["company"], v["leans"]) for v in verdicts if len(set(v["leans"])) > 1] == [("MARUTI", ["lower", "keep"])]
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node")
+def test_the_page_itself_counts_the_same(runs):
+    """The page counts in JavaScript. Run that code, not a copy of it in Python."""
+    subprocess.run(["node", "--check", str(DOCS / "page.js")], check=True)
+    counting, drawing, _ = (DOCS / "page.js").read_text(encoding="utf-8").partition("function drawDays")
+    assert drawing
+    code = f"globalThis.window = {{ SIGNED: {json.dumps(list(runs.values()))} }};\n{counting}"
+    code += "const names = (r) => r.verdicts.filter(byJudge).map((v) => v.name);"
+    code += "console.log(JSON.stringify(RUNS.map((r) => [own(r), agreed(r), names(r)])));"
+    out = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8", check=True)
+    days = json.loads(out.stdout)
+    assert [day[0] for day in days] == [3, 15, 2, 13, 1, 0]
+    assert days[0][2] == ["HDFC Bank", "ONGC", "Reliance"]
+    assert days[5][1] == 14
+
+
+def test_a_stand_in_record_without_a_try_follows_a_failure(runs):
+    """The page says of these cards that earlier calls to the judge's model had failed."""
+    for run in list(runs.values())[:5]:
+        failed = [c["at"] for c in run["judge_model_calls"] if not c["ok"]]
+        untried = [v for v in run["verdicts"] if not any(c["requested_model"] in JUDGE for c in v["calls"])]
+        assert len(untried) == {"before": 10, "after-final": 6, "after-v4": 2}.get(run["environment"], 0)
+        assert all(min(failed) < v["at"] for v in untried)
 
 
 def test_the_copy_holds_only_public_fields(runs):
