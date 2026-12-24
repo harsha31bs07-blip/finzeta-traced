@@ -718,7 +718,14 @@ function receiptText(f, record) {
     }
   });
   lines.push(`Sentry trace ${record.trace_id}`);
-  const summary = differences.join(" ") || (complete ? "Sentry's record matches this page." : "The record cannot confirm every signature.");
+  let summary = differences.join(" ") || (complete ? "Sentry's record matches this page." : "The record cannot confirm every signature.");
+  const later = record.later; // the judge's own model came back to this file: python -m desk countersign
+  if (later) {
+    const when = new Date(later.timestamp).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
+    summary += ` The judge has since read the same file${later.lean === later.first_lean ? " and says the same" : `: it says ${later.lean}, not ${later.first_lean}`}.`;
+    lines.push("", "The judge came back", `Answered: ${later.model}`, `${when} IST`,
+      `It read the same file, taken from the trace above. It says ${later.lean}, the first verdict was ${later.first_lean}.`, `Sentry trace ${later.trace_id}`);
+  }
   const copied = record.recorded_on && new Date(`${record.recorded_on}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
   return [summary + (copied ? ` Copied from Sentry on ${copied}.` : ""), lines.join("\n")];
 }

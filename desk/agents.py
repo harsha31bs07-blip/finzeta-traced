@@ -247,6 +247,13 @@ def _two_signatures(llm: LLM, system: str, prompt: str) -> tuple[JudgeOut, Signa
     return j, votes
 
 
+VERDICT_QUESTION = (
+    "Decide: raise, keep or lower the probability, with strength 0-2. "
+    "Only verified, material, official or independently reported claims can justify strength above 0. "
+    "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
+)
+
+
 def judge_prompt(
     company: str,
     p_base: float,
@@ -266,9 +273,7 @@ def judge_prompt(
         f"Company {company}. Event: beats the index over the next four weeks.\n"
         f"Statistical model probability: {p_base:.2f} (historical base rate {base_rate:.2f}).\n\n"
         f"Verified claims:\n{claim_table(claims)}\n\nMetrics:\n{_metric_table(metrics)}\n\n"
-        f"Debate:\n{debate_txt}\n\nDecide: raise, keep or lower the probability, with strength 0-2. "
-        "Only verified, material, official or independently reported claims can justify strength above 0. "
-        "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
+        f"Debate:\n{debate_txt}\n\n{VERDICT_QUESTION}"
     )
     return system, prompt
 
