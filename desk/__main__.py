@@ -33,6 +33,7 @@ def main() -> None:
     source.add_argument("--recorded", action="store_true", help="score the saved verdicts offline")
     source.add_argument("--record", type=Path, metavar="FILE.jsonl", help="save rows with case, model, rep and out")
     source.add_argument("--model", nargs="+", action="extend", metavar="NAME", help="default: both signers and judge")
+    pt.add_argument("--marks", choices=("ready", "none", "agent"), default="ready", help="who marks the claims")
     pt.add_argument("--reps", type=int, default=1)
     pt.add_argument("--workers", type=int, default=3)
     pf = sub.add_parser("fetch", help="pull the live sources into a snapshot folder")
@@ -47,12 +48,12 @@ def main() -> None:
         if a.reps < 1 or a.workers < 1:
             pt.error("--reps and --workers must be positive")
         if a.record:
-            trial.record(a.record)
+            trial.record(a.record, a.marks)
         elif a.recorded:
             trial.recorded()
         else:
-            tracing.init(environment="trial")
-            trial.run(a.model, a.reps, a.workers)
+            tracing.init(environment="trial" if a.marks == "ready" else f"trial-{a.marks}")
+            trial.run(a.model, a.reps, a.workers, a.marks)
         return
     tracing.init()
 
