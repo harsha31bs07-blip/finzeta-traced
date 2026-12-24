@@ -44,7 +44,7 @@
     if (s.agent === "Judge") say(s.at, "Now the judge. Earlier calls to its own model had failed, so the app skips it and calls a small one.");
   }
   cues.sort((a, b) => a.at - b.at);
-  const last = `Signed by ${JUDGE.includes(signed.answered) ? "the judge" : "a stand-in"}, ${signed.answered}: ${LEAN[verdict.leans.at(-1)].toLowerCase()}. The judge's model gave ${taken} answers in this run, and none to the judge.`;
+  const last = `Signed by ${JUDGE.includes(signed.answered) ? "the judge" : "a stand-in"}, ${signed.answered}: ${LEAN[verdict.leans.at(-1)].toLowerCase()}. The judge's model gave ${taken} answers for ${RUN.name}, and none to the judge.`;
 
   // Every start and end is a step. Long gaps are cut short and quick ones stretched, so that each step can be seen, most of all the judge's.
   const judge = spans.find((s) => s.agent === "Judge").at;
@@ -73,7 +73,16 @@
     if (list.scrollTop < kept - 2) follow = false;
     else if (!follow && bottom() <= list.scrollTop + list.clientHeight + 4) { follow = true; aim = null; }
   });
-  addEventListener("resize", () => { kept = 0; aim = null; }); // a new size can move the list by itself
+  let width = innerWidth, inView = false;
+  addEventListener("resize", () => {
+    kept = 0; // a new size can move the list by itself
+    aim = null;
+    if (innerWidth === width) return; // only the browser's own bar came or went
+    width = innerWidth;
+    const back = inView;
+    requestAnimationFrame(() => { toNewest(); if (back) $("player").scrollIntoView({ block: "nearest" }); });
+  });
+  new IntersectionObserver((seen) => { inView = seen.at(-1).isIntersecting; }).observe($("player"));
 
   function draw(t) {
     for (const { s, row, out, bar } of rows) {
@@ -123,12 +132,15 @@
   };
 
   $("watch-note").textContent = `A recording of my agents at work on one company, ${RUN.name}, on ${day(RUN)}: ${Math.round(RUN.seconds / 60)} minutes in about ${Math.round(shown.at(-1) / 5000) * 5} seconds, with the long waits cut short.`;
-  $("watch-source").textContent = `Drawn from Sentry trace ${RUN.trace_id}: every agent, model call and tool call with its real times, ${spans.length} of the trace's ${RUN.all_spans} spans. The rest are mostly waits and network calls.`;
+  $("watch-source").textContent = `Drawn from Sentry trace ${RUN.trace_id}: every agent, model call and tool call with its real times, ${spans.length} of the trace's ${RUN.all_spans} spans. The rest are mostly waits for the rate limit and network calls.`;
   $("watch-clock").textContent = `${stamp(0)} of ${stamp(RUN.seconds)}`;
   $("watch").hidden = $("watch-link").hidden = false; // both stay hidden where this script cannot run
 
   // Who comes for the replay gets it: by the link at the top, or by an address that ends in #watch.
-  $("watch-link").firstElementChild.addEventListener("click", () => setTimeout(start));
+  $("watch-link").firstElementChild.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // opens elsewhere
+    setTimeout(start, 100); // Firefox keeps the place for "Back" a moment after the jump
+  });
   if (location.hash === "#watch") addEventListener("load", () => setTimeout(() => { // Safari goes to the address once more after "load"
     $("watch").scrollIntoView();
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) start();

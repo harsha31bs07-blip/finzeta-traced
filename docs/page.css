@@ -74,7 +74,7 @@ section + section { margin-top: 44px; }
 #watch-list li:not(.agent) .at { margin-left: -3.28em; width: 2.7em; } /* 14px letters in a row of 17px ones: 2.7em there are 3.28em here */
 #watch-list .judge, #watch-list .standin { font: 600 13px/1.4 var(--sans); padding: 1px 7px; border-radius: 4px; }
 #watch-list .bad .out { color: var(--alarm); font-weight: 600; }
-#watch-list .later { visibility: hidden; }
+#watch-list .later { display: none; }
 .wait { position: relative; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--line); }
 .wait i { position: absolute; inset: 0 auto 0 0; min-width: 3px; border-radius: 3px; background: var(--proof); }
 .agent .wait i { background: var(--edge); }
@@ -90,6 +90,7 @@ dialog form button { background: none; border: 0; font-size: 30px; line-height: 
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 1px 14px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+dd code { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 .nobody { color: var(--alarm); font-weight: 600; }
 .trace { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; margin-top: 16px; }
 @media (max-width: 430px) { #watch-say { min-height: 4.65em; } .cards { grid-template-columns: 1fr 1fr; gap: 9px; } .cards button { min-height: 116px; padding: 9px 10px; } .cards .name { font-size: 17px; } .days button { flex-basis: 30%; } }

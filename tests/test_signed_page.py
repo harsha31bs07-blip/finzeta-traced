@@ -1,6 +1,6 @@
 """docs/ is a public page made from Sentry's records. Its numbers must be those of the README.
 
-It may carry nothing but models, times, tokens, HTTP codes of failed calls and ids.
+It may carry no prompt and no answer text.
 """
 
 import json
@@ -29,6 +29,13 @@ def runs():
 def signers(verdict):
     last = {c["signature"]: c["response_model"] for c in verdict["calls"] if c["status"] == "ok"}
     return [last[n] for n in sorted(last)]
+
+
+def texts(value):
+    """Every string in the data. The longest is an id: a prompt or an answer would stand out."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    return [t for v in value for t in texts(v)] if isinstance(value, list) else [value] * isinstance(value, str)
 
 
 @pytest.mark.parametrize(
@@ -60,15 +67,15 @@ def test_failed_calls_carry_the_code_the_page_explains(runs):
     for name, run in runs.items():
         calls = run["judge_model_calls"]
         assert all(("code" in c) != c["ok"] for c in calls)
-        answered = [i for i, c in enumerate(calls) if c["ok"]]
-        after[name] = [c["code"] for c in calls[answered[-1] + 1 :]] if answered else []
+        came = max((c["at"] + c["took"] for c in calls if c["ok"]), default=0)  # the answer, not its call
+        after[name] = [c["code"] for c in calls if c["at"] > came]
         # A record and the chart show the same failed calls of the judge.
         tried = [
             c["code"] for v in run["verdicts"] for c in v["calls"] if "code" in c and c["requested_model"] in JUDGE
         ]
         assert Counter(tried) == Counter(c["code"] for c in calls if c["agent"] == "Judge" and not c["ok"])
     assert Counter(c["code"] for c in runs["before"]["judge_model_calls"] if not c["ok"]) == {429: 31, 503: 5, None: 2}
-    assert Counter(after["before"]) == {429: 26, 503: 1}
+    assert Counter(after["before"]) == {429: 25}
     late = [c["code"] for c in runs["after-final"]["judge_model_calls"] if not c["ok"]]
     assert Counter(late) == {503: 17, None: 4, 429: 1} and late[-1] == 429
     assert Counter(after["after-v4"]) == {503: 10, 504: 3}
@@ -111,6 +118,11 @@ def test_wanted_and_answered_tell_who_signed(runs):
     for run in list(runs.values())[:5]:
         for v in run["verdicts"]:
             assert {c["judge_requested"] for c in v["calls"]} == {"gemini-3.5-flash"}
+            assert all(
+                c["response_model"] == "gemini-3.6-flash"
+                for c in v["calls"]
+                if c["status"] == "ok" and c["requested_model"] in JUDGE
+            )
             last = [c for c in v["calls"] if c["status"] == "ok"][-1]
             if last["response_model"] != "gemini-3.6-flash":
                 assert last["response_model"] == last["requested_model"]
@@ -131,6 +143,8 @@ def test_the_replay_is_the_run_behind_the_infosys_card(runs):
         *("requested", "answered", "read", "wrote", "code"),
     }
     assert [s["code"] for s in spans if s["kind"] == "call" and not s["ok"]] == [503, 503, 429, 429]
+    assert set(run) == {"company", "name", "day", "trace_id", "seconds", "all_spans", "spans"}
+    assert all(len(text) <= 32 for text in texts(run))
     assert [s["at"] for s in spans] == sorted(s["at"] for s in spans)
     assert max(s["at"] + s["seconds"] for s in spans) <= run["seconds"] + 0.1
     judge = [s for s in spans if s["kind"] == "call" and s["agent"] == "Judge"]
@@ -144,9 +158,10 @@ def test_the_replay_is_the_run_behind_the_infosys_card(runs):
 
 def test_the_copy_holds_only_public_fields(runs):
     assert len(runs) == 6
+    assert all(len(text) <= 32 for text in texts(list(runs.values())))
     for run in runs.values():
         assert set(run) == {"day", "environment", "verdicts", "judge_model_calls"}
-        assert all(set(c) - {"code"} == {"agent", "at", "ok"} for c in run["judge_model_calls"])
+        assert all(set(c) - {"code"} == {"agent", "at", "took", "ok"} for c in run["judge_model_calls"])
         for v in run["verdicts"]:
             assert set(v) == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
             assert re.fullmatch("[0-9a-f]{32}", v["trace_id"]) and re.fullmatch("[0-9a-f]{16}", v["judge_span_id"])
