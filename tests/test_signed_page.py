@@ -1,6 +1,6 @@
 """docs/ is a public page made from Sentry's records. Its numbers must be those of the README.
 
-It may carry nothing but models, times, tokens and ids.
+It may carry nothing but models, times, tokens, HTTP codes of failed calls and ids.
 """
 
 import json
@@ -52,6 +52,26 @@ def test_each_day_has_the_counts_of_the_readme(runs, environment, by_judge, fail
     assert sum(c["ok"] and c["agent"] != "Judge" for c in calls) == others
     assert sum(c["ok"] and c["agent"] == "Judge" for c in calls) == by_judge
     assert all(c["agent"] == "Judge" for c in calls) == (environment != "before")
+
+
+def test_failed_calls_carry_the_code_the_page_explains(runs):
+    """ "Overloaded" and "ran out" on the page rest on these: 503 is unavailable, 429 is too many requests."""
+    after = {}
+    for name, run in runs.items():
+        calls = run["judge_model_calls"]
+        assert all(("code" in c) != c["ok"] for c in calls)
+        answered = [i for i, c in enumerate(calls) if c["ok"]]
+        after[name] = [c["code"] for c in calls[answered[-1] + 1 :]] if answered else []
+        # A record and the chart show the same failed calls of the judge.
+        tried = [
+            c["code"] for v in run["verdicts"] for c in v["calls"] if "code" in c and c["requested_model"] in JUDGE
+        ]
+        assert Counter(tried) == Counter(c["code"] for c in calls if c["agent"] == "Judge" and not c["ok"])
+    assert Counter(c["code"] for c in runs["before"]["judge_model_calls"] if not c["ok"]) == {429: 31, 503: 5, None: 2}
+    assert Counter(after["before"]) == {429: 26, 503: 1}
+    late = [c["code"] for c in runs["after-final"]["judge_model_calls"] if not c["ok"]]
+    assert Counter(late) == {503: 17, None: 4, 429: 1} and late[-1] == 429
+    assert Counter(after["after-v4"]) == {503: 10, 504: 3}
 
 
 def test_two_signers_disagree_only_on_maruti(runs):
@@ -108,8 +128,9 @@ def test_the_replay_is_the_run_behind_the_infosys_card(runs):
     assert (run["all_spans"], Counter(s["kind"] for s in spans)) == (101, {"agent": 9, "call": 19, "tool": 5})
     assert {key for s in spans for key in s} == {
         *("kind", "agent", "at", "seconds", "ok", "tool"),
-        *("requested", "answered", "read", "wrote"),
+        *("requested", "answered", "read", "wrote", "code"),
     }
+    assert [s["code"] for s in spans if s["kind"] == "call" and not s["ok"]] == [503, 503, 429, 429]
     assert [s["at"] for s in spans] == sorted(s["at"] for s in spans)
     assert max(s["at"] + s["seconds"] for s in spans) <= run["seconds"] + 0.1
     judge = [s for s in spans if s["kind"] == "call" and s["agent"] == "Judge"]
@@ -125,14 +146,18 @@ def test_the_copy_holds_only_public_fields(runs):
     assert len(runs) == 6
     for run in runs.values():
         assert set(run) == {"day", "environment", "verdicts", "judge_model_calls"}
-        assert all(set(c) == {"agent", "at", "ok"} for c in run["judge_model_calls"])
+        assert all(set(c) - {"code"} == {"agent", "at", "ok"} for c in run["judge_model_calls"])
         for v in run["verdicts"]:
             assert set(v) == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
             assert re.fullmatch("[0-9a-f]{32}", v["trace_id"]) and re.fullmatch("[0-9a-f]{16}", v["judge_span_id"])
             assert set(v["leans"]) <= {"keep", "lower", "raise"}
             for call in v["calls"]:
-                assert set(call) == set(Chat.model_fields)
-                assert Chat.model_validate(call).timestamp.date().isoformat() == run["day"]
+                assert set(call) - {"code"} == set(Chat.model_fields)
+                assert ("code" in call) == (call["status"] != "ok")
+                assert (
+                    Chat.model_validate({k: v for k, v in call.items() if k != "code"}).timestamp.date().isoformat()
+                    == run["day"]
+                )
 
 
 def test_the_page_loads_nothing_from_elsewhere():

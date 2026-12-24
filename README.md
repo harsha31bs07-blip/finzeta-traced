@@ -53,7 +53,7 @@ network refuses the judge's model, and the trace shows a Lite model answering fo
 
 [**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17, all green, and lets you guess which 3 the judge signed. Each card
 opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
-live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that it holds only models, leans, times, tokens and ids.
+live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that it holds only models, leans, times, tokens, HTTP codes of failed calls and ids.
 
 ### Repeat the finding without a key
 

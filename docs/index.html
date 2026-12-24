@@ -12,8 +12,8 @@
 <body>
 <header class="top">
   <h1>Who signed this?</h1>
-  <p>My AI desk sets the odds that an Indian stock beats the market. A big model, the judge, should have the last word: raise, lower or keep them. Here are the verdicts on 15 companies, and in Sentry every one is <b class="ok">ok</b>.</p>
-  <p><a href="#watch">Or watch the agents run, call by call</a></p>
+  <p>My AI desk sets the odds that an Indian stock beats the market. A bigger model, the judge, should have the last word: raise, lower or keep them. Here are the verdicts on 15 companies, and in Sentry every one is <b class="ok">ok</b>.</p>
+  <p id="watch-link" hidden><a href="#watch">Watch the agents run, call by call</a>, or guess first, below.</p>
 </header>
 <main>
   <noscript><p class="ask">This page needs JavaScript. The same records are described in the <a href="https://github.com/harsha31bs07-blip/finzeta-traced#who-signed-this">README</a>.</p></noscript>
@@ -34,17 +34,20 @@
     <div class="strip" id="strip" role="img"></div>
     <p class="key"><span><i class="dot"></i> answered</span> <span><i class="dot bad"></i> failed or refused</span></p>
   </section>
-  <section id="watch" aria-labelledby="watch-title">
+  <section id="watch" hidden aria-labelledby="watch-title">
     <h2 id="watch-title">Watch the agents run</h2>
     <p id="watch-note"></p>
-    <p class="controls"><button type="button" class="main" id="watch-play">Watch it run</button> <span id="watch-clock"></span></p>
-    <p id="watch-say"></p>
-    <ol id="watch-list" tabindex="0" aria-label="Agents, model calls and tool calls of this run"></ol>
+    <div class="player" id="player">
+      <p class="controls"><button type="button" class="main" id="watch-play">Watch it run</button> <span id="watch-clock"></span></p>
+      <p id="watch-say">Press to see each agent start, call a model or a tool, and finish.</p>
+      <ol id="watch-list" hidden tabindex="0" aria-label="Agents, model calls and tool calls of this run"></ol>
+    </div>
+    <p class="sub" id="watch-source"></p>
   </section>
   <section class="about">
     <h2>What this page is</h2>
-    <p>These are real runs. Models, times and tokens were copied from Sentry on 24 December 2026; what each verdict said comes from the app's own saved answers. It is a recording, not a live lookup. In the app, the button "Who signed this?" under a verdict asks Sentry itself, once you give it a token that can read your traces.</p>
-    <p>In the trace, <b>ok</b> is the status of the judge's agent span. Calls that failed are spans of their own below it, marked as errors. <b>Wanted</b> is an attribute my code adds to each call, <code>finzeta.model_requested</code>. <b>Called</b> and <b>Answered</b> are <code>gen_ai.request.model</code> and <code>gen_ai.response.model</code>, from Sentry's own integration.</p>
+    <p>These are real runs. Models, times, tokens and error codes were copied from Sentry on 24 December 2026; what each verdict said comes from the app's own saved answers. It is a recording, not a live lookup. In the app, the button "Who signed this?" under a verdict asks Sentry itself, once you give it a token that can read your traces.</p>
+    <p>In the trace, <b>ok</b> is the status of the judge's agent span. Calls that failed are spans of their own below it, marked as errors. <b>Wanted</b> is an attribute my code adds to each call, <code>finzeta.model_requested</code>. <b>Called</b> and <b>Answered</b> are <code>gen_ai.request.model</code> and <code>gen_ai.response.model</code>, from Sentry's own integration. The number of an error, such as 503 or 429, is the HTTP status of the request below that call.</p>
     <p>The same 15 companies were judged in every run. The code was not the same each time, and neither was the load at Google. Two more runs of these 15 are not shown. On 16 December most of the day's calls were spent before the run began, and the judge signed none. In a second run on 22 December, a judge from another provider signed 15 of 15.</p>
     <p>Who signed a verdict does not say whether it is right. A card shows what the signer said; the app's own rules can still leave the odds as they were. This is research and education, not investment advice.</p>
     <p><a href="https://github.com/harsha31bs07-blip/finzeta-traced">Code and how to repeat it</a></p>
