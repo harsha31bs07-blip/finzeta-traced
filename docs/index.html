@@ -13,6 +13,7 @@
 <header class="top">
   <h1>Who signed this?</h1>
   <p>My AI desk sets the odds that an Indian stock beats the market. A big model, the judge, should have the last word: raise, lower or keep them. Here are the verdicts on 15 companies, and in Sentry every one is <b class="ok">ok</b>.</p>
+  <p><a href="#watch">Or watch the agents run, call by call</a></p>
 </header>
 <main>
   <noscript><p class="ask">This page needs JavaScript. The same records are described in the <a href="https://github.com/harsha31bs07-blip/finzeta-traced#who-signed-this">README</a>.</p></noscript>
@@ -33,6 +34,13 @@
     <div class="strip" id="strip" role="img"></div>
     <p class="key"><span><i class="dot"></i> answered</span> <span><i class="dot bad"></i> failed or refused</span></p>
   </section>
+  <section id="watch" aria-labelledby="watch-title">
+    <h2 id="watch-title">Watch the agents run</h2>
+    <p id="watch-note"></p>
+    <p class="controls"><button type="button" class="main" id="watch-play">Watch it run</button> <span id="watch-clock"></span></p>
+    <p id="watch-say"></p>
+    <ol id="watch-list" tabindex="0" aria-label="Agents, model calls and tool calls of this run"></ol>
+  </section>
   <section class="about">
     <h2>What this page is</h2>
     <p>These are real runs. Models, times and tokens were copied from Sentry on 24 December 2026; what each verdict said comes from the app's own saved answers. It is a recording, not a live lookup. In the app, the button "Who signed this?" under a verdict asks Sentry itself, once you give it a token that can read your traces.</p>
@@ -50,5 +58,7 @@
 </dialog>
 <script src="signed.js"></script>
 <script src="page.js"></script>
+<script src="run.js"></script>
+<script src="watch.js"></script>
 </body>
 </html>

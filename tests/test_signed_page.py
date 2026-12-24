@@ -97,6 +97,30 @@ def test_wanted_and_answered_tell_who_signed(runs):
                 assert last["response_model"] in STAND_INS
 
 
+def test_the_replay_is_the_run_behind_the_infosys_card(runs):
+    """The page plays this run and says who got the judge's model and who signed."""
+    run = json.loads(
+        (DOCS / "run.js").read_text(encoding="utf-8").split("window.RUN = ", 1)[1].rstrip().removesuffix(";")
+    )
+    card = next(v for v in runs["before"]["verdicts"] if v["company"] == run["company"])
+    assert (run["trace_id"], run["day"]) == (card["trace_id"], runs["before"]["day"])
+    spans = run["spans"]
+    assert (run["all_spans"], Counter(s["kind"] for s in spans)) == (101, {"agent": 9, "call": 19, "tool": 5})
+    assert {key for s in spans for key in s} == {
+        *("kind", "agent", "at", "seconds", "ok", "tool"),
+        *("requested", "answered", "read", "wrote"),
+    }
+    assert [s["at"] for s in spans] == sorted(s["at"] for s in spans)
+    assert max(s["at"] + s["seconds"] for s in spans) <= run["seconds"] + 0.1
+    judge = [s for s in spans if s["kind"] == "call" and s["agent"] == "Judge"]
+    assert [(s["requested"], s["answered"], s["read"], s["wrote"]) for s in judge] == [
+        (c["requested_model"], c["response_model"], c["input_tokens"], c["output_tokens"]) for c in card["calls"]
+    ]
+    borrowed = [s for s in spans if s["kind"] == "call" and s["agent"] != "Judge" and s["requested"] in JUDGE]
+    assert Counter(s["ok"] for s in borrowed) == {True: 3, False: 3}
+    assert all(s["agent"].startswith("Forensic skeptic") for s in borrowed)
+
+
 def test_the_copy_holds_only_public_fields(runs):
     assert len(runs) == 6
     for run in runs.values():
@@ -112,7 +136,8 @@ def test_the_copy_holds_only_public_fields(runs):
 
 
 def test_the_page_loads_nothing_from_elsewhere():
-    page, script = ((DOCS / name).read_text(encoding="utf-8") for name in ("index.html", "page.js"))
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    script = "".join((DOCS / name).read_text(encoding="utf-8") for name in ("page.js", "watch.js"))
     assert "default-src 'none'" in page and "unsafe" not in page
     assert not re.search(r"""(?:src|<link[^>]*href)=["']https?:""", page)
     assert not re.search(r"innerHTML|fetch\(|https?:", script)

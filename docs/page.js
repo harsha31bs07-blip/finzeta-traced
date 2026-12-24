@@ -158,6 +158,11 @@ function showRecord(v) {
 // Only a press and a release outside the box close it: not a tap on its margin, not a drag that selects the trace id, not the second half of a double-click.
 const outside = (e) => { const r = $("record").getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 let pressed = false;
+// Firefox does not count the sticky bar when it brings a focused card into view. Keyboard only: a scroll under a finger would lose the tap.
+$("cards").addEventListener("focusin", (e) => {
+  const under = e.target.getBoundingClientRect().bottom - $("actions").getBoundingClientRect().top;
+  if (!state.shown && under > 0 && e.target.matches(":focus-visible")) scrollBy(0, under + 8);
+});
 $("record").addEventListener("mousedown", (e) => { pressed = outside(e); });
 $("record").addEventListener("click", (e) => { if (pressed && outside(e) && e.detail < 2) $("record").close(); });
 $("reveal").onclick = () => {
