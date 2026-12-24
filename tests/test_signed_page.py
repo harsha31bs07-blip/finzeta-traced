@@ -1,6 +1,6 @@
 """docs/ is a public page made from Sentry's records. Its numbers must be those of the README.
 
-It may carry nothing but models, times, tokens and ids.
+It may carry no prompt and no answer text.
 """
 
 import json
@@ -31,6 +31,13 @@ def signers(verdict):
     return [last[n] for n in sorted(last)]
 
 
+def texts(value):
+    """Every string in the data. The longest is an id: a prompt or an answer would stand out."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    return [t for v in value for t in texts(v)] if isinstance(value, list) else [value] * isinstance(value, str)
+
+
 @pytest.mark.parametrize(
     "environment, by_judge, failed, others",
     [
@@ -52,6 +59,26 @@ def test_each_day_has_the_counts_of_the_readme(runs, environment, by_judge, fail
     assert sum(c["ok"] and c["agent"] != "Judge" for c in calls) == others
     assert sum(c["ok"] and c["agent"] == "Judge" for c in calls) == by_judge
     assert all(c["agent"] == "Judge" for c in calls) == (environment != "before")
+
+
+def test_failed_calls_carry_the_code_the_page_explains(runs):
+    """ "Overloaded" and "ran out" on the page rest on these: 503 is unavailable, 429 is too many requests."""
+    after = {}
+    for name, run in runs.items():
+        calls = run["judge_model_calls"]
+        assert all(("code" in c) != c["ok"] for c in calls)
+        came = max((c["at"] + c["took"] for c in calls if c["ok"]), default=0)  # the answer, not its call
+        after[name] = [c["code"] for c in calls if c["at"] > came]
+        # A record and the chart show the same failed calls of the judge.
+        tried = [
+            c["code"] for v in run["verdicts"] for c in v["calls"] if "code" in c and c["requested_model"] in JUDGE
+        ]
+        assert Counter(tried) == Counter(c["code"] for c in calls if c["agent"] == "Judge" and not c["ok"])
+    assert Counter(c["code"] for c in runs["before"]["judge_model_calls"] if not c["ok"]) == {429: 31, 503: 5, None: 2}
+    assert Counter(after["before"]) == {429: 25}
+    late = [c["code"] for c in runs["after-final"]["judge_model_calls"] if not c["ok"]]
+    assert Counter(late) == {503: 17, None: 4, 429: 1} and late[-1] == 429
+    assert Counter(after["after-v4"]) == {503: 10, 504: 3}
 
 
 def test_two_signers_disagree_only_on_maruti(runs):
@@ -91,28 +118,66 @@ def test_wanted_and_answered_tell_who_signed(runs):
     for run in list(runs.values())[:5]:
         for v in run["verdicts"]:
             assert {c["judge_requested"] for c in v["calls"]} == {"gemini-3.5-flash"}
+            assert all(
+                c["response_model"] == "gemini-3.6-flash"
+                for c in v["calls"]
+                if c["status"] == "ok" and c["requested_model"] in JUDGE
+            )
             last = [c for c in v["calls"] if c["status"] == "ok"][-1]
             if last["response_model"] != "gemini-3.6-flash":
                 assert last["response_model"] == last["requested_model"]
                 assert last["response_model"] in STAND_INS
 
 
+def test_the_replay_is_the_run_behind_the_infosys_card(runs):
+    """The page plays this run and says who got the judge's model and who signed."""
+    run = json.loads(
+        (DOCS / "run.js").read_text(encoding="utf-8").split("window.RUN = ", 1)[1].rstrip().removesuffix(";")
+    )
+    card = next(v for v in runs["before"]["verdicts"] if v["company"] == run["company"])
+    assert (run["trace_id"], run["day"]) == (card["trace_id"], runs["before"]["day"])
+    spans = run["spans"]
+    assert (run["all_spans"], Counter(s["kind"] for s in spans)) == (101, {"agent": 9, "call": 19, "tool": 5})
+    assert {key for s in spans for key in s} == {
+        *("kind", "agent", "at", "seconds", "ok", "tool"),
+        *("requested", "answered", "read", "wrote", "code"),
+    }
+    assert [s["code"] for s in spans if s["kind"] == "call" and not s["ok"]] == [503, 503, 429, 429]
+    assert set(run) == {"company", "name", "day", "trace_id", "seconds", "all_spans", "spans"}
+    assert all(len(text) <= 32 for text in texts(run))
+    assert [s["at"] for s in spans] == sorted(s["at"] for s in spans)
+    assert max(s["at"] + s["seconds"] for s in spans) <= run["seconds"] + 0.1
+    judge = [s for s in spans if s["kind"] == "call" and s["agent"] == "Judge"]
+    assert [(s["requested"], s["answered"], s["read"], s["wrote"]) for s in judge] == [
+        (c["requested_model"], c["response_model"], c["input_tokens"], c["output_tokens"]) for c in card["calls"]
+    ]
+    borrowed = [s for s in spans if s["kind"] == "call" and s["agent"] != "Judge" and s["requested"] in JUDGE]
+    assert Counter(s["ok"] for s in borrowed) == {True: 3, False: 3}
+    assert all(s["agent"].startswith("Forensic skeptic") for s in borrowed)
+
+
 def test_the_copy_holds_only_public_fields(runs):
     assert len(runs) == 6
+    assert all(len(text) <= 32 for text in texts(list(runs.values())))
     for run in runs.values():
         assert set(run) == {"day", "environment", "verdicts", "judge_model_calls"}
-        assert all(set(c) == {"agent", "at", "ok"} for c in run["judge_model_calls"])
+        assert all(set(c) - {"code"} == {"agent", "at", "took", "ok"} for c in run["judge_model_calls"])
         for v in run["verdicts"]:
             assert set(v) == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
             assert re.fullmatch("[0-9a-f]{32}", v["trace_id"]) and re.fullmatch("[0-9a-f]{16}", v["judge_span_id"])
             assert set(v["leans"]) <= {"keep", "lower", "raise"}
             for call in v["calls"]:
-                assert set(call) == set(Chat.model_fields)
-                assert Chat.model_validate(call).timestamp.date().isoformat() == run["day"]
+                assert set(call) - {"code"} == set(Chat.model_fields)
+                assert ("code" in call) == (call["status"] != "ok")
+                assert (
+                    Chat.model_validate({k: v for k, v in call.items() if k != "code"}).timestamp.date().isoformat()
+                    == run["day"]
+                )
 
 
 def test_the_page_loads_nothing_from_elsewhere():
-    page, script = ((DOCS / name).read_text(encoding="utf-8") for name in ("index.html", "page.js"))
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    script = "".join((DOCS / name).read_text(encoding="utf-8") for name in ("page.js", "watch.js"))
     assert "default-src 'none'" in page and "unsafe" not in page
     assert not re.search(r"""(?:src|<link[^>]*href)=["']https?:""", page)
     assert not re.search(r"innerHTML|fetch\(|https?:", script)

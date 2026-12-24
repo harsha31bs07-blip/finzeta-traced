@@ -10,6 +10,8 @@ const NOTES = {
   "2026-12-22": "Google was overloaded again.",
   "2026-12-23": "A new mode that needs no big judge: two small models sign every verdict, and the odds move only if they agree.",
 };
+const WHY = { 429: "too many requests (429)", 503: "unavailable (503)", 504: "timed out (504)" };
+const why = (code) => WHY[code] ?? (code ? `error ${code}` : "no reply"); // the HTTP status Sentry has for a failed call
 // The card worth opening first on that day.
 const TRY = {
   "2026-12-17": "Tap Infosys, or any card, to open Sentry's record.",
@@ -37,7 +39,7 @@ function drawDays() {
     const b = el("button");
     b.type = "button";
     b.setAttribute("aria-pressed", i === state.run);
-    b.append(day(run, { month: "short" }), el("b", twoSign(run) ? "2 signers" : `${own(run)} of ${run.verdicts.length}`));
+    b.append(day(run, { month: "short" }), el("b", twoSign(run) ? "no judge" : `${own(run)} of ${run.verdicts.length}`));
     b.onclick = () => { state.run = i; draw(); $("days").children[i].focus(); $("status").textContent = $("ask").textContent; };
     return b;
   }));
@@ -93,7 +95,7 @@ function draw() {
   $("ask").textContent = headline(run);
   const hits = run.verdicts.filter((v) => state.guess.has(v.company) && byJudge(v)).length;
   $("score").hidden = state.run !== 0;
-  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you. The trace could: it keeps the model I wanted next to the model that answered.`;
+  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you: ok only means that some model answered. The trace could: on every call for a verdict my code writes the model I wanted, next to the one that answered.`;
   $("note").textContent = [NOTES[run.day], TRY[run.day] ?? "Tap a card to open Sentry's record."].filter(Boolean).join(" ");
   if (state.run === 0) {
     const down = el("a", "So where was the judge?");
@@ -107,11 +109,12 @@ function drawStrip(run) {
   const calls = run.judge_model_calls, end = Math.max(...calls.map((c) => c.at), ...run.verdicts.map((v) => v.at));
   const rows = [["Other agents", calls.filter((c) => c.agent !== "Judge")], ["The judge", calls.filter((c) => c.agent === "Judge")]];
   const count = (list) => `${list.filter((c) => c.ok).length} answered, ${list.filter((c) => !c.ok).length} failed`;
-  const answers = calls.filter((c) => c.ok), others = answers.filter((c) => c.agent !== "Judge").length, after = calls.length - 1 - calls.lastIndexOf(answers.at(-1));
+  const tally = (list) => [...new Set(list.map((c) => c.code))].map((code) => [list.filter((c) => c.code === code).length, why(code)]).sort((a, b) => b[0] - a[0]).map(([n, text], i, all) => (all.length > 1 ? `${n} ${text}` : text)).join(", ");
+  const answers = calls.filter((c) => c.ok), others = answers.filter((c) => c.agent !== "Judge").length, came = Math.max(...answers.map((c) => c.at + c.took)), after = calls.filter((c) => c.at > came);
   $("run-title").textContent = others ? "So where was the judge?" : "Who used the judge's model in this run?";
   $("run-note").textContent = others
-    ? `Google's free tier gives the judge's model 20 calls a day, and some failed calls seem to count too. It gave ${answers.length} answers, and ${others} went to my own other agents, which research, argue and explain with small models. When those were busy, my old code let them use the judge's. After its last answer, ${after} more calls to it all failed.`
-    : `Only the judge. ${answers.length} of its calls got an answer, ${calls.length - answers.length} failed.`;
+    ? `My own other agents got there first. The judge's model gave ${answers.length} answers, and ${others} went to them. They research, argue and explain with small models, but when those were busy, my old code let them use the judge's. Google's free tier gives it 20 calls a day, and some failed calls seem to count too. After its last answer, ${after.length} more calls to it all failed: ${tally(after)}.`
+    : `Only the judge. ${answers.length} of its calls got an answer, ${calls.length - answers.length} failed: ${tally(calls.filter((c) => !c.ok))}.`;
   $("strip").replaceChildren(...rows.map(([name, list]) => {
     const row = el("div", null, "row"), track = el("div", null, "track");
     row.append(el("p", `${name}: ${list.length ? count(list) : "no calls"}`), track);
@@ -135,16 +138,23 @@ function showRecord(v) {
   $("record-sub").textContent = two ? "Two small models were asked, on purpose."
     : byJudge(v) && v.calls.at(-1).requested_model !== v.calls[0].judge_requested ? "The judge did, called by its other name. When I call gemini-3.5-flash, Google names that answer gemini-3.6-flash too, so both count as the judge."
     : byJudge(v) ? "The judge did. When I call gemini-3.5-flash, Google names the answer gemini-3.6-flash, so both names count as the judge."
+    : JUDGE.every((m) => v.calls.some((c) => c.requested_model === m)) ? "Not the judge. Its model failed under both its names, gemini-3.5-flash and gemini-3.6-flash, and a stand-in signed."
     : tried ? "Not the judge. Its model failed, and a stand-in signed."
     : "Not the judge. Its model was not even tried: earlier calls to it had failed, so the app was skipping it for a while. A stand-in signed.";
   body.replaceChildren();
+  const named = new Set(); // each attribute is named once, where it first appears
   for (const [i, c] of v.calls.entries()) {
-    const list = el("dl"), line = (k, value, cls) => list.append(el("dt", k), el("dd", value, cls));
+    const list = el("dl"), line = (k, value, cls, attribute) => {
+      const dd = el("dd", value, cls);
+      if (attribute && !named.has(attribute)) dd.append(el("code", attribute));
+      named.add(attribute);
+      list.append(el("dt", k), dd);
+    };
     if (two) line("Signature", `${c.signature} of 2: ${LEAN[v.leans[c.signature - 1]].toLowerCase()}`);
-    if (!two && i === 0) line("Wanted", c.judge_requested); // the same for every try: compare it with the last "Answered"
-    line("Called", c.requested_model);
-    if (c.status === "ok") line("Answered", c.response_model);
-    else line("Answered", "nobody (error)", "nobody");
+    if (!two && i === 0) line("Wanted", c.judge_requested, null, "finzeta.model_requested"); // the same for every try: compare it with the last "Answered"
+    line("Called", c.requested_model, null, "gen_ai.request.model");
+    if (c.status === "ok") line("Answered", c.response_model, null, "gen_ai.response.model");
+    else line("Answered", `nobody: ${why(c.code)}`, "nobody", c.code && "http.response.status_code");
     const when = new Date(c.timestamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" });
     line("When", `${day(run)}, ${when} IST, took ${(c.duration_ms / 1000).toFixed(1)} s`);
     if (c.input_tokens != null && c.output_tokens != null) line("Tokens", `read ${c.input_tokens.toLocaleString("en-GB")}, wrote ${c.output_tokens.toLocaleString("en-GB")} (thinking included)`);
@@ -158,6 +168,11 @@ function showRecord(v) {
 // Only a press and a release outside the box close it: not a tap on its margin, not a drag that selects the trace id, not the second half of a double-click.
 const outside = (e) => { const r = $("record").getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 let pressed = false;
+// Firefox does not count the sticky bar when it brings a focused card into view. Keyboard only: a scroll under a finger would lose the tap.
+$("cards").addEventListener("focusin", (e) => {
+  const under = e.target.getBoundingClientRect().bottom - $("actions").getBoundingClientRect().top;
+  if (!state.shown && under > 0 && e.target.matches(":focus-visible")) scrollBy(0, under + 8);
+});
 $("record").addEventListener("mousedown", (e) => { pressed = outside(e); });
 $("record").addEventListener("click", (e) => { if (pressed && outside(e) && e.detail < 2) $("record").close(); });
 $("reveal").onclick = () => {
