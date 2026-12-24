@@ -1,0 +1,81 @@
+"""docs/ is a public page made from Sentry's records. Its numbers must be those of the README.
+
+It may carry nothing but models, times, tokens and ids.
+"""
+
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from desk.receipt import Chat
+
+DOCS = Path(__file__).parent.parent / "docs"
+JUDGE = {"gemini-3.5-flash", "gemini-3.6-flash"}
+STAND_INS = {"gemini-3.1-flash-lite", "gemini-3.5-flash-lite"}
+
+
+@pytest.fixture(scope="module")
+def runs():
+    text = (DOCS / "signed.js").read_text(encoding="utf-8")
+    data = json.loads(text.split("window.SIGNED = ", 1)[1].rstrip().removesuffix(";"))
+    return {run["environment"]: run for run in data}
+
+
+def signers(verdict):
+    last = {c["signature"]: c["response_model"] for c in verdict["calls"] if c["status"] == "ok"}
+    return [last[n] for n in sorted(last)]
+
+
+@pytest.mark.parametrize(
+    "environment, by_judge, failed, others",
+    [
+        ("before", 3, 38, 15),
+        ("after", 15, 1, 0),
+        ("after-final", 2, 22, 0),
+        ("after-v3", 13, 3, 0),
+        ("after-v4", 1, 13, 0),
+    ],
+)
+def test_each_day_has_the_counts_of_the_readme(runs, environment, by_judge, failed, others):
+    run = runs[environment]
+    signed = [signers(v) for v in run["verdicts"]]
+    assert len({v["company"] for v in run["verdicts"]}) == len(signed) == 15
+    assert all(len(models) == 1 and set(models) <= JUDGE | STAND_INS for models in signed)
+    assert sum(models[0] in JUDGE for models in signed) == by_judge
+    calls = run["judge_model_calls"]
+    assert Counter(c["ok"] for c in calls)[False] == failed
+    assert sum(c["ok"] and c["agent"] != "Judge" for c in calls) == others
+    assert sum(c["ok"] and c["agent"] == "Judge" for c in calls) == by_judge
+    assert all(c["agent"] == "Judge" for c in calls) == (environment != "before")
+
+
+def test_two_signers_disagree_only_on_maruti(runs):
+    verdicts = runs["two-signatures"]["verdicts"]
+    assert len(verdicts) == 15 and not runs["two-signatures"]["judge_model_calls"]
+    assert all(signers(v) == ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"] for v in verdicts)
+    assert [(v["company"], v["leans"]) for v in verdicts if len(set(v["leans"])) > 1] == [("MARUTI", ["lower", "keep"])]
+
+
+def test_the_copy_holds_only_public_fields(runs):
+    assert len(runs) == 6
+    for run in runs.values():
+        assert set(run) == {"day", "environment", "verdicts", "judge_model_calls"}
+        assert all(set(c) == {"agent", "at", "ok"} for c in run["judge_model_calls"])
+        for v in run["verdicts"]:
+            assert set(v) == {"company", "name", "leans", "trace_id", "judge_span_id", "at", "calls"}
+            assert re.fullmatch("[0-9a-f]{32}", v["trace_id"]) and re.fullmatch("[0-9a-f]{16}", v["judge_span_id"])
+            assert set(v["leans"]) <= {"keep", "lower", "raise"}
+            for call in v["calls"]:
+                assert set(call) == set(Chat.model_fields)
+                assert Chat.model_validate(call).timestamp.date().isoformat() == run["day"]
+
+
+def test_the_page_loads_nothing_from_elsewhere():
+    page, script = ((DOCS / name).read_text(encoding="utf-8") for name in ("index.html", "page.js"))
+    assert "default-src 'none'" in page and "unsafe" not in page
+    assert not re.search(r"""(?:src|<link[^>]*href)=["']https?:""", page)
+    assert not re.search(r"innerHTML|fetch\(|https?:", script)
+    assert all((DOCS / name).is_file() for name in re.findall(r'(?:src|href)="([\w.]+)"', page))

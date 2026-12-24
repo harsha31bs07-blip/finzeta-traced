@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who signed this? 15 green verdicts, asked in Sentry</title>
+<meta name="description" content="My AI judge gave 15 verdicts and Sentry marked every one ok. Guess which 3 the judge signed, then open Sentry's record of each.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238a1c33'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23f6d27a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="top">
+  <h1>Who signed this?</h1>
+  <p>An AI research desk for Indian stocks gave 15 verdicts in one run. A big model, the judge, should have signed them all. Sentry marked every one <b class="ok">ok</b>.</p>
+</header>
+<main>
+  <noscript><p class="ask">This page needs JavaScript. The same records are described in the <a href="https://github.com/harsha31bs07-blip/finzeta-traced#who-signed-this">README</a>.</p></noscript>
+  <nav class="days" aria-label="Run" id="days" hidden></nav>
+  <section aria-labelledby="ask">
+    <h2 id="ask" tabindex="-1"></h2>
+    <p id="score" hidden></p>
+    <p id="note"></p>
+    <ul class="cards" id="cards"></ul>
+    <div class="actions" id="actions"><button type="button" class="main" id="reveal">Ask Sentry</button><span id="picked"></span></div>
+    <p class="sr" role="status" id="status"></p>
+  </section>
+  <section id="run" hidden aria-labelledby="run-title">
+    <h2 id="run-title"></h2>
+    <p id="run-note"></p>
+    <div class="strip" id="strip" role="img"></div>
+    <p class="key"><span><i class="dot"></i> answered</span> <span><i class="dot bad"></i> failed or refused</span></p>
+  </section>
+  <section class="about">
+    <h2>What this page is</h2>
+    <p>These are real runs, copied from Sentry on 24 December 2026 with a read-only token. It is a recording, not a live lookup. In the app the same button asks Sentry itself.</p>
+    <p>The same 15 companies were judged each day. The code changed between the days, and so did the load at Google. One more run is not shown here: on 22 December a judge from another provider signed 15 of 15.</p>
+    <p>Who signed a verdict does not say whether it is right. This is research and education, not investment advice.</p>
+    <p><a href="https://github.com/harsha31bs07-blip/finzeta-traced">Code and how to repeat it</a></p>
+  </section>
+</main>
+<dialog id="record" aria-labelledby="record-title">
+  <form method="dialog"><button aria-label="Close">&times;</button></form>
+  <h2 id="record-title" tabindex="-1"></h2>
+  <p class="sub" id="record-sub"></p>
+  <div id="record-body"></div>
+</dialog>
+<script src="signed.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
