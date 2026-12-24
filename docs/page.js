@@ -54,7 +54,7 @@ function card(v, i) {
     else foot.append(byJudge(v) ? el("span", "the judge", "judge") : el("span", "stand-in", "standin"));
     if (state.run === 0 && state.guess.has(v.company)) foot.append(el("span", "your pick", "guess"));
     b.setAttribute("aria-haspopup", "dialog");
-    b.onclick = () => showRecord(v);
+    b.onclick = () => { b.focus(); showRecord(v); }; // Safari does not focus a tapped button, and the closed record gives the focus back to it
   } else {
     b.setAttribute("aria-pressed", state.guess.has(v.company));
     b.onclick = () => pick(v.company, b);
