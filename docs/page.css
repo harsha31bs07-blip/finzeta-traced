@@ -1,0 +1,75 @@
+/* The desk's own look: a paper ledger with a cloth cover and a stitched binding (desk/static/style.css). */
+:root {
+  --paper: #faf8f4; --card: #fff; --ink: #1c1611; --muted: #57504a; --line: #ddd5c6; --edge: #8a7558; --khata: #8a1c33; --khata-ink: #fff6ea;
+  --marigold: #f3b83f; --stamp-ink: #241a05; --proof: #17603f; --proof-bg: #e1f0e6; --alarm: #a8261b; --pick: #8a1c33;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #14100d; --card: #1d1713; --ink: #f3e8d3; --muted: #c2b096; --line: #3b2e24; --edge: #8f7b62; --khata: #7d2034; --khata-ink: #fff3e3; --proof: #7fd3a8; --proof-bg: #173328; --alarm: #ff9a85; --pick: #e0708a; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-bottom: 80px; } /* the sticky button must not cover the focused card */
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); }
+h1, h2 { font-family: var(--serif); line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(38px, 9vw, 64px); }
+h2 { font-size: clamp(23px, 5vw, 30px); }
+h2:focus { outline: none; }
+#score { font-weight: 600; }
+p { margin: 8px 0 0; max-width: 66ch; }
+a { color: var(--proof); text-underline-offset: 3px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.top { background: var(--khata); color: var(--khata-ink); padding: 30px max(20px, calc(50vw - 480px)) 30px; border-bottom: 2px dashed var(--marigold); box-shadow: 0 6px 0 var(--khata); margin-bottom: 6px; }
+.top .ok { background: #e1f0e6; color: #17603f; padding: 1px 8px; border-radius: 4px; }
+main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 50px; overflow-x: clip; }
+section + section { margin-top: 44px; }
+.days { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; scroll-margin-top: 10px; }
+.days button { flex: 1 1 96px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 7px 10px; text-align: left; line-height: 1.25; }
+.days b { display: block; font: 700 19px/1.2 var(--serif); font-variant-numeric: tabular-nums; }
+.days button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.cards { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
+.cards button { width: 100%; height: 100%; min-height: 124px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--ink); border-radius: 5px; padding: 11px 12px; }
+.cards button:hover { border-color: var(--edge); }
+.cards .name { font: 700 19px/1.2 var(--serif); }
+.cards .lean { color: var(--muted); font-size: 15px; }
+.cards .foot { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; font-weight: 600; }
+.cards .foot span { padding: 2px 8px; border-radius: 4px; }
+.pass { background: var(--proof-bg); color: var(--proof); }
+.cards button[aria-pressed="true"] { border-color: var(--pick); box-shadow: 0 0 0 2px var(--pick); }
+.guess { border: 1px dashed var(--edge); }
+.judge { background: var(--khata); color: var(--khata-ink); }
+.standin { background: var(--marigold); color: var(--stamp-ink); transform: rotate(-2deg); }
+.shown .judge, .shown .standin { animation: stamp .22s ease-out backwards; animation-delay: calc(var(--i) * 45ms); }
+@keyframes stamp { from { opacity: 0; transform: scale(1.7) rotate(-9deg); } }
+.actions { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; position: sticky; bottom: 0; background: var(--paper); padding: 10px 0; }
+.main { background: var(--khata); color: var(--khata-ink); border: 0; border-radius: 6px; padding: 12px 24px; font-weight: 700; font-size: 18px; }
+.strip { margin-top: 16px; border: 1px solid var(--line); border-radius: 5px; background: var(--card); padding: 12px 14px 26px; position: relative; }
+.row + .row { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.row p { margin: 0; font-size: 15px; }
+.track { position: relative; height: 46px; margin: 4px 8px 0; }
+.dot { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--proof); border: 1px solid var(--card); }
+.dot.bad { background: none; border: 0; }
+.dot.bad::before, .dot.bad::after { content: ""; position: absolute; left: 5.5px; top: 0; width: 2px; height: 13px; background: var(--alarm); transform: rotate(45deg); }
+.dot.bad::after { transform: rotate(-45deg); }
+.time { position: absolute; bottom: 3px; font-size: 13px; color: var(--muted); }
+.time.end { right: 14px; }
+.key { font-size: 15px; display: flex; gap: 20px; color: var(--muted); }
+.key .dot { position: relative; display: inline-block; top: auto; margin: 0 4px 0 0; vertical-align: -1px; }
+.about { border-top: 1px solid var(--line); padding-top: 26px; }
+.sub { color: var(--muted); font-size: 15px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+dialog { border: 0; border-radius: 8px; padding: 22px 24px 26px; width: min(500px, calc(100vw - 28px)); max-height: calc(100dvh - 40px); overflow: auto; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(20, 12, 8, .6); }
+dialog form { float: right; margin: -8px -10px 0 0; }
+dialog form button { background: none; border: 0; font-size: 30px; line-height: 1; width: 44px; height: 44px; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 1px 14px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.nobody { color: var(--alarm); font-weight: 600; }
+.trace { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; margin-top: 16px; }
+@media (max-width: 430px) { .cards { grid-template-columns: 1fr 1fr; gap: 9px; } .cards button { min-height: 116px; padding: 9px 10px; } .cards .name { font-size: 17px; } .days button { flex-basis: 30%; } }
+/* Contrast themes and printers drop backgrounds, and these marks are nothing else. */
+.dot, .dot::before, .dot::after, .days button[aria-pressed="true"], .judge, .standin { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media (prefers-reduced-motion: reduce) { .shown .judge, .shown .standin { animation: none; } }

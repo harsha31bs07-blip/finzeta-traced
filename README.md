@@ -49,6 +49,12 @@ The demo uses the real Sentry SDK and the real Gemini client over a fake network
 network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
 `parse ViewOut` span fails, and the last line shows the tokens it cost, which the desk's own meter misses.
 
+### Ask who signed, in the browser
+
+[**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17, all green, and lets you guess which 3 the judge signed. Each card
+opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
+live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that it holds only models, leans, times, tokens and ids.
+
 ### Repeat the finding without a key
 
 ```bash
