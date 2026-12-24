@@ -158,6 +158,7 @@ came from the cache made no model call, so there is no record to show. A new ver
 ```bash
 python -m desk trial --recorded     # every verdict we have, no key, no network
 python -m desk trial --model NAME   # your judge, with your key
+python -m desk trial --marks agent  # the research agent reads the files first, then the judges rule
 ```
 
 90 invented cases with a known answer, 30 of each kind:
@@ -167,14 +168,25 @@ python -m desk trial --model NAME   # your judge, with your key
 - **Against the crowd:** one material fact, and all three analysts shout for the opposite. The odds should follow the fact.
 
 The right answer follows the judge's own instructions. The cases are clear on purpose: they show whether a judge follows evidence
-or noise. As in the real desk, each claim reaches the judge already marked with its direction and weight, so the trial tests whether a judge acts on
-marked evidence, not whether it can find it. It cannot say who is right on an unclear file.
+or noise. They cannot say who is right on an unclear file.
+
+In the real desk each claim reaches the judge marked with its direction and weight, by the agent that found it: mostly the research agent. So the
+trial has three versions of the same 90 files. Right verdicts of 90, one pass each unless noted:
+
+| `--marks` | Who marks the claims | gemini-3.1-flash-lite | gemini-3.5-flash-lite |
+|---|---|---|---|
+| `ready` (default) | the author of the cases | 90 and 90 (two passes) | 90 and 90 (two passes) |
+| `none` | nobody | 84 | 72 |
+| `agent` | the desk's research agent (gemini-3.5-flash-lite), from the bare filings | 90 | 88 |
+
+Every wrong verdict was a "keep". In `agent` the research agent also leaves routine filings out and may reword a claim, so the last two rows
+differ in more than the marks. Every filing here is one sentence. How the agent marks a real filing of many pages is not tested.
 
 `NAME` is a Gemini model (`GEMINI_API_KEY`) or `provider/model` at an OpenAI-compatible endpoint (`NVIDIA_API_KEY`,
-`DESK_OPEN_BASE_URL`). No other model may answer for it: if the name or the key is refused, or another model answers, the trial of that model stops and says why. `--reps 2` asks everything twice; answers are kept in
+`DESK_OPEN_BASE_URL`). No other model may answer for it: if the name or the key is refused, or another model answers, the trial of that model stops and says why. `--reps 2` asks every judge twice (with `--marks agent` each file is still read once); answers are kept in
 `runs/trial.jsonl.gz`, so a run that hits a daily limit goes on where it stopped.
 
-With `SENTRY_DSN` set, every verdict is a Judge span in the environment `trial`, and a wrong one is red
+With `SENTRY_DSN` set, every verdict is a Judge span in the environment `trial` (`trial-none` and `trial-agent` for the other two), and a wrong one is red
 (`error.type:wrong_verdict`). So Sentry's `failure_rate()`, grouped by `finzeta.model_used`, is the judge's error rate. A run that goes on
 where it stopped sends its earlier verdicts again, marked as cache hits, so leave those out. Filter:
 `span.op:gen_ai.invoke_agent gen_ai.agent.name:Judge has:finzeta.model_used tags[finzeta.cache_hit,boolean]:false`.
