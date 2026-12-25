@@ -5,12 +5,12 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from . import guard, tracing
-from .llm import LLM, SIGNERS, ReplayMissError, is_stand_in, passage_block
+from .llm import LLM, SIGNERS, STRONG_MODEL, ReplayMissError, is_stand_in, passage_block
 from .schemas import (
     Citation,
     Claim,
@@ -225,8 +225,12 @@ def _two_signatures(llm: LLM, system: str, prompt: str) -> tuple[JudgeOut, Signa
     answers = []
     for model in SIGNERS:
         try:
-            with tracing.span(f"signature {model}", "desk.signature"):
-                answer, _ = llm.json_and_model(system, prompt, JudgeOut, exact_model=model)
+            with (
+                tracing.span(f"signature {model}", "desk.signature"),
+                tracing.decision(model, prompt, QUESTIONS) as shown,
+            ):
+                answer, used = llm.json_and_model(system, prompt, JudgeOut, exact_model=model)
+                record_verdict(shown, used, answer)
         except ReplayMissError:
             raise
         except Exception:
@@ -252,6 +256,35 @@ VERDICT_QUESTION = (
     "Only verified, material, official or independently reported claims can justify strength above 0. "
     "Name the decisive claim ids, the strongest objection to your call, and what would change your mind."
 )
+
+
+QUESTIONS = {
+    "signed_by": {"type": "choice", "instructions": "Not asked: the model that answered, from gen_ai.response.model."},
+    "lean": {
+        "type": "choice",
+        "instructions": VERDICT_QUESTION,
+        "criteria": {
+            "raise": "The evidence justifies higher odds",
+            "keep": "The odds stay as they are",
+            "lower": "The evidence justifies lower odds",
+        },
+    },
+    "strength": {
+        "type": "score",
+        "instructions": "How strong is the evidence for the move?",
+        "criteria": ["none", "modest", "strong"],
+    },
+}
+
+
+def record_verdict(shown: Any, model: str, answer: JudgeOut) -> None:
+    """Fill in a decision span. Sentry names its row after the model that was asked, so the signer is in the text."""
+    answers = {
+        "signed_by": {"type": "choice", "choice": model},
+        "lean": {"type": "choice", "choice": answer.lean},
+        "strength": {"type": "score", "score": answer.strength},
+    }
+    tracing.decided(shown, model, answers)
 
 
 def judge_prompt(
@@ -294,7 +327,9 @@ def judge(
         if llm.signatures == 2:
             j, used = _two_signatures(llm, system, prompt)
         else:
-            j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
+            with tracing.decision(STRONG_MODEL, prompt, QUESTIONS) as shown:
+                j, used = llm.json_and_model(system, prompt, JudgeOut, strong=True)
+                record_verdict(shown, used, j)
         tracing.note(lean=j.lean, strength=j.strength, decisive_claims=len(j.decisive_claim_ids))
         # A stand-in's verdict is not an error: on trial the stand-ins judged well. But the trace must say who ruled.
         if isinstance(used, str):

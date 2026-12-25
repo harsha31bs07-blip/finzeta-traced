@@ -150,6 +150,36 @@ def test_the_judge_reads_the_same_file_out_of_the_trace(world, monkeypatch, caps
     assert countersign.run("before") is True and not world.calls and len(world.spans) == sent
 
 
+def test_every_verdict_is_a_decision_that_names_its_signer(world):
+    sign(world, "S01")
+    world.judge = "back"
+    countersign.run("before")
+    rows = [s for s in world.spans if attrs(s).get("gen_ai.operation.name") == "decide"]
+    judges = [s for s in world.spans if s["name"] == "invoke_agent Judge"]
+    for row, judge, signer, lean in zip(rows, judges, ("gemini-3.5-flash-lite", OWN), ("keep", "lower"), strict=True):
+        a = attrs(row)
+        assert (a["sentry.op"], a["gen_ai.agent.name"], row["status"]) == ("gen_ai.decide", "Judge", "ok")
+        assert (a["gen_ai.request.model"], a["gen_ai.response.model"]) == (llm.STRONG_MODEL, signer)
+        assert a["gen_ai.conversation.id"] == attrs(judges[0])["gen_ai.conversation.id"]
+        (asked,), (said,) = json.loads(a["gen_ai.input.messages"]), json.loads(a["gen_ai.output.messages"])
+        calls = [s for s in world.spans if s["trace_id"] == row["trace_id"] and attrs(s)["sentry.op"] == "gen_ai.chat"]
+        assert {s["parent_span_id"] for s in (row, *calls)} == {judge["span_id"]}  # beside the calls, not above them
+        assert row["start_timestamp"] <= min(s["start_timestamp"] for s in calls)
+        assert asked["state"] in attrs(calls[-1])["gen_ai.request.messages"].encode().decode("unicode_escape")
+        kinds = [{key: v["type"] for key, v in x.items()} for x in (asked["questions"], said["answers"])]
+        assert kinds[0] == kinds[1]
+        assert said["answers"]["signed_by"]["choice"] == signer and said["answers"]["lean"]["choice"] == lean
+        assert asked["questions"]["strength"]["criteria"][said["answers"]["strength"]["score"]] == "modest"
+        assert not any("usage" in key or key.startswith("finzeta.") for key in a)  # tokens stay on the calls
+
+
+def test_a_verdict_that_never_came_is_a_failed_decision(world):
+    sign(world, "S01")
+    assert countersign.run("before") is False  # still overloaded
+    (row,) = [s for s in world.spans if s["name"] == f"decide {llm.STRONG_MODEL}"][1:]
+    assert row["status"] == "error" and "gen_ai.output.messages" not in attrs(row)
+
+
 def test_who_signed_shows_both(world, monkeypatch):
     signed, _ = sign(world, "S01")
     trace, judge = signed[0]["trace_id"], signed[0]["span_id"]

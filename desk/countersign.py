@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import sentry_sdk
 
 from . import tracing
-from .agents import VERDICT_QUESTION, JudgeOut
+from .agents import QUESTIONS, VERDICT_QUESTION, JudgeOut, record_verdict
 from .llm import LLM, STRONG_MODEL, UNTRUSTED_RULE, QuotaExhaustedError, is_stand_in
 from .receipt import spans
 
@@ -114,7 +114,9 @@ def countersign(llm: LLM, case: Case) -> str:
         tracing.company_run("countersign", case.company, conversation=case.conversation),
         tracing.agent("Judge", case.company, links=[{"trace_id": case.trace, "span_id": case.judge_span}]),
     ):
-        answer, _ = llm.json_and_model(case.system, case.prompt, JudgeOut, exact_model=STRONG_MODEL)
+        with tracing.decision(STRONG_MODEL, case.prompt, QUESTIONS) as shown:
+            answer, used = llm.json_and_model(case.system, case.prompt, JudgeOut, exact_model=STRONG_MODEL)
+            record_verdict(shown, used, answer)
         tracing.note(
             lean=answer.lean,
             strength=answer.strength,

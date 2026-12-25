@@ -171,6 +171,30 @@ def agent(name: str, company: str, *, links: list[dict[str, str]] | None = None)
 
 
 @contextmanager
+def decision(wanted: str, state: str, questions: dict[str, dict]) -> Iterator[Any]:
+    """Record a verdict as Sentry's own decision span: the file, the questions, who was asked, and who answered.
+
+    It is no parent of the model calls, so their place in the trace stays as it is, and it carries no tokens: they are
+    already counted on those calls.
+    """
+    asked = [{"type": "evaluation", "state": state, "questions": questions}]
+    attributes = {
+        "sentry.op": "gen_ai.decide",
+        "gen_ai.operation.name": "decide",
+        "gen_ai.request.model": wanted,
+        "gen_ai.input.messages": json.dumps(asked),
+    }
+    with sentry_sdk.start_span(name=f"decide {wanted}", attributes=attributes, active=False) as current:
+        yield current
+
+
+def decided(current: Any, model: str, answers: dict[str, dict]) -> None:
+    """Add the answers to a decision span, and the model that really gave them."""
+    current.set_attribute("gen_ai.response.model", model)
+    current.set_attribute("gen_ai.output.messages", json.dumps([{"type": "evaluation", "answers": answers}]))
+
+
+@contextmanager
 def attempt(number: int, requested: str, model: str) -> Iterator[None]:
     """Mark the model call made inside with its attempt number and the model the agent asked for."""
     with sentry_sdk.new_scope() as scope:
