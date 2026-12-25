@@ -155,7 +155,7 @@ summary { cursor: pointer; color: var(--proof); font-weight: 600; padding: 4px 0
 @media (max-width: 430px) {
   #watch-say { min-height: 4.65em; }
   .top { padding-block: 18px 20px; }
-  .cards { grid-template-columns: 1fr 1fr; gap: 14px 10px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
   .cards button { padding: 10px 10px 15px; }
   .cards .name { font-size: 18px; }
   .days { gap: 5px; }
@@ -163,6 +163,11 @@ summary { cursor: pointer; color: var(--proof); font-weight: 600; padding: 4px 0
   .days b { font-size: 20px; }
   .side { max-width: 32%; line-height: 1.2; bottom: 10px; }
   .side.end { text-align: right; }
+}
+@media (max-width: 370px) { /* small phones, and a laptop zoomed to 400% */
+  .cards .name { font-size: 16.5px; } .cards .foot { gap: 4px; } .ink { font-size: 23px; padding: 0 2px; } .pass { padding: 0 5px 2px; font-size: 15px; } .not-judge .sign::after { top: 9px; width: 60px; }
+  .marks { font-size: 13px; } .marks > span:not(.sr) { padding-inline: 6px; }
+  .pin > span { padding: 4px 8px 6px; font-size: 13px; } .pin b { font-size: 21px; margin-right: 2px; }
 }
 /* Contrast themes and printers drop backgrounds, and these marks are nothing else. */
 .dot, .dot::before, .dot::after, .wait, .wait i, .days button[aria-pressed="true"], .judge, .standin, .answers i, #answers-key i, .axis, .axis::after, .pin::after, .not-judge .sign::after { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
