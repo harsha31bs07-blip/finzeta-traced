@@ -730,6 +730,41 @@ function receiptText(f, record) {
   return [summary + (copied ? ` Copied from Sentry on ${copied}.` : ""), lines.join("\n")];
 }
 
+// The words of receiptText drawn as a receipt: what each signer said on top, then one row for each fact.
+function receiptNodes(text, f, later) {
+  const make = (tag, words, cls) => {
+    const e = document.createElement(tag);
+    if (words) e.textContent = words;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const nodes = [];
+  if (later) {
+    const pair = make("div", null, "signers"), standIn = f.judge_stand_in;
+    for (const [who, lean, cls] of [[standIn ? "The stand-in said" : "The judge said", later.first_lean, standIn ? "signer standin" : "signer"], ["The judge, later", later.lean, "signer"]]) {
+      const box = make("p", null, cls);
+      box.append(make("span", who), make("b", lean));
+      pair.append(box);
+    }
+    nodes.push(pair);
+  }
+  let list = null;
+  for (const line of text.split("\n")) {
+    const row = /^(Wanted|Asked|Answered): (.+)$/.exec(line);
+    if (row) {
+      if (!list) nodes.push(list = make("dl"));
+      list.append(make("dt", row[1]), make("dd", row[2]));
+    } else {
+      list = null;
+      const part = /^((First|Second) signature|The judge came back)$/.test(line);
+      if (line) nodes.push(make(part ? "h3" : "p", line, line.startsWith("Sentry trace") ? "trace" : null));
+    }
+  }
+  const receipt = make("div", null, "receipt");
+  receipt.append(...nodes);
+  return receipt;
+}
+
 async function showReceipt() {
   const request = ++sourceRequest, company = CURRENT;
   showError("#page-error", "");
@@ -739,7 +774,7 @@ async function showReceipt() {
     const [summary, text] = receiptText(company.forecast, record);
     $("#src-title").textContent = `Who signed this? · ${company.forecast.company}`;
     $("#src-meta").textContent = summary;
-    $("#src-text").textContent = text;
+    $("#src-text").replaceChildren(receiptNodes(text, company.forecast, record.later));
     $("#source").showModal();
     $("#src-text").scrollTop = 0;
   } catch (err) {

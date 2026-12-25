@@ -215,3 +215,19 @@ def test_the_page_loads_nothing_from_elsewhere():
     assert not re.search(r"""(?:src|<link[^>]*href)=["']https?:""", page)
     assert not re.search(r"innerHTML|fetch\(|https?:", script)
     assert all((DOCS / name).is_file() for name in re.findall(r'(?:src|href)="([\w.]+)"', page))
+
+
+def test_the_odds_of_ultratech_are_drawn_where_they_belong(runs):
+    """52% by the price model and the judge, 48% by the stand-in: the two pins stand on a line from 46% to 54%."""
+    page, style = ((DOCS / name).read_text(encoding="utf-8") for name in ("index.html", "page.css"))
+    verdict = next(v for v in runs["before"]["verdicts"] if v["company"] == "ULTRACEMCO")
+    assert (verdict["leans"], verdict["later"]["lean"]) == (["lower"], "keep")
+    for who, percent, odds in (("standin", 48, 48.0), ("judge", 52, 51.8)):
+        assert f'<span class="pin by-{who}"><span class="{who}"><b>{percent}%</b>' in page
+        assert f".pin.by-{who} {{ --x: {(odds - 46) / 8 * 100:g}%; }}" in style
+
+
+def test_the_signature_font_is_embedded_with_its_licence():
+    style = (DOCS / "page.css").read_text(encoding="utf-8")
+    assert style.count("@font-face") == 1 and "url(data:font/woff;base64," in style and "http" not in style
+    assert "SIL Open Font License" in (DOCS / "Kalam-OFL.txt").read_text(encoding="utf-8")

@@ -18,7 +18,7 @@ const TRY = {
   "2026-12-19": "Tap IndiGo: four failed calls, then a small model, and still ok.",
   "2026-12-23": "Tap Maruti Suzuki, the only one where they disagreed.",
 };
-const state = { run: 0, shown: false, guess: new Set() };
+const state = { run: 0, shown: false, later: false, guess: new Set() };
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -49,29 +49,36 @@ function drawDays() {
     const b = el("button");
     b.type = "button";
     b.setAttribute("aria-pressed", i === state.run);
-    b.append(day(run, { month: "short" }), el("b", twoSign(run) ? "no judge" : `${own(run)} of ${run.verdicts.length}`));
+    b.append(day(run, { month: "short" }), el("b", twoSign(run) ? "none" : own(run), twoSign(run) ? "none" : null));
     b.onclick = () => { state.run = i; draw(); $("days").children[i].focus(); $("status").textContent = $("ask").textContent; };
     return b;
   }));
 }
 
 function card(v, i) {
-  const item = el("li"), b = el("button"), foot = el("span", null, "foot"), two = v.leans.length === 2;
+  const item = el("li"), b = el("button"), foot = el("span", null, "foot"), mark = el("span", null, "marks"), two = v.leans.length === 2;
   b.type = "button";
   b.style.setProperty("--i", i);
-  foot.append(el("span", "✓ ok", "pass"));
+  // In Sentry the agent of every verdict is called Judge, whoever answered.
+  const sign = el("span", null, "sign");
+  sign.append(el("span", "signed ", "sr"), el("span", "Judge", "ink"));
+  foot.append(sign, el("span", "ok", "pass"));
   if (state.shown) {
-    if (two) foot.append(el("span", v.leans[0] === v.leans[1] ? "2 signed, agreed" : "2 signed, disagreed", v.leans[0] === v.leans[1] ? "guess" : "standin"));
-    else foot.append(byJudge(v) ? el("span", "the judge", "judge") : el("span", "stand-in", "standin"));
-    if (v.later && !byJudge(v)) foot.append(el("span", v.later.lean === v.leans[0] ? "judge later: same" : `judge later: ${v.later.lean}`, v.later.lean === v.leans[0] ? "guess" : "judge"));
-    if (state.run === 0 && state.guess.has(v.company)) foot.append(el("span", "your pick", "guess"));
+    if (two) mark.append(el("span", v.leans[0] === v.leans[1] ? "2 signed, agreed" : "2 signed, disagreed", v.leans[0] === v.leans[1] ? "guess" : "standin"));
+    else mark.append(byJudge(v) ? el("span", "the judge", "judge") : el("span", "stand-in", "standin"));
+    if (!byJudge(v)) b.classList.add("not-judge");
+    if (state.later && v.later && !byJudge(v)) mark.append(el("span", v.later.lean === v.leans[0] ? "judge: same" : `judge: ${v.later.lean}`, v.later.lean === v.leans[0] ? "same" : "judge other"));
+    if (state.run === 0 && state.guess.has(v.company)) {
+      b.classList.add("picked");
+      mark.append(el("span", ", your pick", "sr"));
+    }
     b.setAttribute("aria-haspopup", "dialog");
     b.onclick = () => { b.focus(); showRecord(v); }; // Safari does not focus a tapped button, and the closed record gives the focus back to it
   } else {
     b.setAttribute("aria-pressed", state.guess.has(v.company));
     b.onclick = () => pick(v.company, b);
   }
-  b.append(el("span", v.name, "name"), el("span", v.leans[0] === v.leans.at(-1) ? LEAN[v.leans[0]] : `One says ${v.leans[0]}, one says ${v.leans[1]}`, "lean"), foot);
+  b.append(el("span", v.name, "name"), el("span", v.leans[0] === v.leans.at(-1) ? LEAN[v.leans[0]] : `One says ${v.leans[0]}, one says ${v.leans[1]}`, `lean ${v.leans[0] === v.leans.at(-1) ? v.leans[0] : "split"}`), foot, mark);
   item.append(b);
   return item;
 }
@@ -93,9 +100,16 @@ function headline(run) {
 function draw() {
   const run = RUNS[state.run];
   $("days").hidden = $("days-label").hidden = !state.shown;
-  $("actions").hidden = state.shown;
+  const back = state.shown ? cameBack(run) : "";
+  $("actions").hidden = state.shown && (state.later || !back);
+  $("reveal").hidden = $("picked").hidden = state.shown;
+  $("again").hidden = !state.shown;
+  $("back").textContent = back;
+  $("later").hidden = !state.later || !back;
+  $("stake").hidden = state.run !== 0;
   $("run").hidden = !state.shown || !run.judge_model_calls.length;
   $("cards").classList.toggle("shown", state.shown);
+  $("cards").classList.toggle("later", state.later);
   $("cards").replaceChildren(...run.verdicts.map(card));
   if (!state.shown) {
     $("ask").textContent = `The judge signed only ${own(run)} of these ${run.verdicts.length}. Which ${own(run)}?`;
@@ -106,10 +120,8 @@ function draw() {
   $("ask").textContent = headline(run);
   const hits = run.verdicts.filter((v) => state.guess.has(v.company) && byJudge(v)).length;
   $("score").hidden = state.run !== 0;
-  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}Nothing on the cards could tell you: ok only means that some model answered. The trace could: on every call for a verdict my code writes the model I wanted, next to the one that answered.`;
+  $("score").textContent = `${state.guess.size ? `You found ${hits} of ${own(run)}. ` : ""}The slips could not tell you: ok only means that some model answered. The trace can: for every verdict my code writes the model I wanted next to the one that answered.`;
   $("note").textContent = [NOTES[run.day], TRY[run.day] ?? "Tap a card to open Sentry's record."].filter(Boolean).join(" ");
-  $("back").textContent = cameBack(run);
-  $("back").hidden = !$("back").textContent;
   if (state.run === 0) {
     const down = el("a", "So where was the judge?");
     down.href = "#run";
@@ -158,7 +170,8 @@ function showRecord(v) {
   const named = new Set(); // each attribute is named once, where it first appears
   for (const [i, c] of v.calls.entries()) {
     const list = el("dl"), line = (k, value, cls, attribute) => {
-      const dd = el("dd", value, cls);
+      const dd = el("dd");
+      dd.append(el("span", value, cls));
       if (attribute && !named.has(attribute)) dd.append(el("code", attribute));
       named.add(attribute);
       list.append(el("dt", k), dd);
@@ -166,7 +179,7 @@ function showRecord(v) {
     if (two) line("Signature", `${c.signature} of 2: ${LEAN[v.leans[c.signature - 1]].toLowerCase()}`);
     if (!two && i === 0) line("Wanted", c.judge_requested, null, "finzeta.model_requested"); // the same for every try: compare it with the last "Answered"
     line("Called", c.requested_model, null, "gen_ai.request.model");
-    if (c.status === "ok") line("Answered", c.response_model, null, "gen_ai.response.model");
+    if (c.status === "ok") line("Answered", c.response_model, two ? null : JUDGE.includes(c.response_model) ? "judge" : "standin", "gen_ai.response.model");
     else line("Answered", `nobody: ${why(c.code)}`, "nobody", c.code && "http.response.status_code");
     const when = new Date(c.timestamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" });
     line("When", `${day(run)}, ${when} IST, took ${(c.duration_ms / 1000).toFixed(1)} s`);
@@ -175,8 +188,12 @@ function showRecord(v) {
   }
   body.append(el("p", `Sentry trace ${v.trace_id}. Copied on 24 December 2026.`, "trace"));
   if (v.later) {
-    const list = el("dl"), line = (k, value) => list.append(el("dt", k), el("dd", value));
-    line("Answered", v.later.model);
+    const list = el("dl"), line = (k, value, cls) => {
+      const dd = el("dd");
+      dd.append(el("span", value, cls));
+      list.append(el("dt", k), dd);
+    };
+    line("Answered", v.later.model, "judge");
     line("Says", `${LEAN[v.later.lean].toLowerCase()}, ${v.later.lean === v.leans[0] ? "the same as" : "not the same as"} the first verdict`);
     line("When", `${laterDay(v.later)}, ${new Date(v.later.timestamp).toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata" })} IST`);
     body.append(el("h3", byJudge(v) ? "Asked again" : "The judge came back"), el("p", "It read the same file, taken out of the trace above. The first verdict stays as it was."), list, el("p", `Sentry trace ${v.later.trace_id}`, "trace"));
@@ -188,10 +205,11 @@ function showRecord(v) {
 // Only a press and a release outside the box close it: not a tap on its margin, not a drag that selects the trace id, not the second half of a double-click.
 const outside = (e) => { const r = $("record").getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 let pressed = false;
+const calm = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 // Firefox does not count the sticky bar when it brings a focused card into view. Keyboard only: a scroll under a finger would lose the tap.
 $("cards").addEventListener("focusin", (e) => {
   const under = e.target.getBoundingClientRect().bottom - $("actions").getBoundingClientRect().top;
-  if (!state.shown && under > 0 && e.target.matches(":focus-visible")) scrollBy(0, under + 8);
+  if (!$("actions").hidden && under > 0 && e.target.matches(":focus-visible")) scrollBy(0, under + 8);
 });
 $("record").addEventListener("mousedown", (e) => { pressed = outside(e); });
 $("record").addEventListener("click", (e) => { if (pressed && outside(e) && e.detail < 2) $("record").close(); });
@@ -200,6 +218,20 @@ $("reveal").onclick = () => {
   draw();
   $("status").textContent = [$("score"), $("note")].map((e) => e.textContent).join(" ");
   $("ask").focus({ preventScroll: true });
-  $("days").scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  $("days").scrollIntoView({ block: "start", behavior: calm() });
+};
+// The odds move when somebody looks, not while they are still below the screen.
+new IntersectionObserver((seen, watcher) => {
+  if (!seen.some((e) => e.isIntersecting)) return;
+  watcher.disconnect();
+  document.querySelector(".odds").classList.add("seen");
+}, { threshold: 0.8 }).observe(document.querySelector(".odds"));
+// The second beat: the judge's own answers land on the slips first, then the story below opens.
+$("again").onclick = () => {
+  state.later = true;
+  draw();
+  $("status").textContent = $("back").textContent;
+  $("later-title").focus({ preventScroll: true });
+  $("cards").scrollIntoView({ block: "start", behavior: calm() });
 };
 draw();

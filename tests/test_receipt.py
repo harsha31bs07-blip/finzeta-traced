@@ -187,3 +187,34 @@ def test_down_and_unknown(client, monkeypatch, caplog):
     response = client.get(URL)
     assert response.json() == {"calls": [], "unavailable": True}
     assert TOKEN not in response.text + caplog.text
+
+
+def test_the_drawn_receipt_drops_no_word():
+    """receiptNodes only arranges what receiptText says. Every line must still be there, and both verdicts on top."""
+    text = "\n".join(
+        [
+            *("First signature", "Wanted: big", "Asked: small", "Answered: nobody (error)", "17 Dec, took 0.1 s", ""),
+            *(
+                "Sentry trace abc",
+                "",
+                "The judge came back",
+                "Answered: big",
+                "It says keep, the first verdict was lower.",
+            ),
+        ]
+    )
+    script = """
+    const make = (tag) => ({ tag, kids: [], textContent: "", className: "", append(...k) { this.kids.push(...k); } });
+    const document = { createElement: make };
+    const words = (e) => [e.textContent, ...e.kids.flatMap(words)].filter(Boolean);
+    const classes = (e) => [e.className, ...e.kids.flatMap(classes)].filter(Boolean);
+    HELPERS
+    const show = (standIn, later) => receiptNodes(TEXT, { judge_stand_in: standIn }, later);
+    const both = show(true, { first_lean: "lower", lean: "keep" }), alone = show(false, null);
+    console.log(JSON.stringify({ both: words(both), alone: words(alone), marks: classes(both) }));
+    """
+    out = _node(script.replace("HELPERS", _js_functions("receiptNodes")).replace("TEXT", json.dumps(text)))
+    lines = [part for line in text.split("\n") if line for part in line.split(": ", 1)]
+    assert out["alone"] == lines
+    assert out["both"] == ["The stand-in said", "lower", "The judge, later", "keep", *lines]
+    assert out["marks"].count("signer standin") == out["marks"].count("signer") == 1

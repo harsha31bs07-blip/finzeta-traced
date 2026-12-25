@@ -53,8 +53,8 @@ network refuses the judge's model, and the trace shows a Lite model answering fo
 
 ### Ask who signed, in the browser
 
-[**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17, all green, and lets you guess which 3 the judge signed. Each card
-opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
+[**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17 as signed slips, all green, and lets you guess which 3 the judge
+really signed. Then the judge comes back, and you see where it says something else. Each slip opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
 live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that no prompt and no answer text is in it.
 
 ### Repeat the finding without a key
@@ -228,6 +228,8 @@ settings to read, `SENTRY_DSN` to record the answers and `GEMINI_API_KEY`. `--st
 
 On Dec 25 the judge came back for the run of Dec 17. It read all 12 files that a stand-in had signed and said the same on 10. On the other two, Titan and
 UltraTech Cement, the stand-in had said `lower` and the judge said `keep`. Asked again about the 3 files it had signed itself, it said the same 3 times.
+On UltraTech Cement that matters: the price model gave 52%, the stand-in's `lower` took the app to 48%, and the judge would have kept the 52%. On Titan the app's own
+rules had left the odds alone. Neither shows that the judge is right.
 The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
 
 ### Put a judge on trial
@@ -246,6 +248,7 @@ python -m desk trial --marks agent  # the research agent reads the files first, 
 
 The right answer follows the judge's own instructions. The cases are clear on purpose: they show whether a judge follows evidence
 or noise. They cannot say who is right on an unclear file.
+An AI assistant wrote the cases under the author's direction, the last 30 after the first 60 had been judged.
 
 In the real desk each claim reaches the judge marked with its direction and weight, by the agent that found it: mostly the research agent. So the
 trial has three versions of the same 90 files. Right verdicts of 90, one pass each unless noted:
@@ -607,3 +610,4 @@ uvicorn, pytest; development tools: ruff.
 The code and its documentation are under the [MIT License](LICENSE). It does not cover what belongs to others: the
 filings, news and prices in `data/`, the passages quoted from them in `outputs/` and `replay/`, and the company logos in
 `desk/static/logos/` (licence per logo in `credits.json`). Those keep their owners' terms; see [Data sources](#data-sources).
+The signature in `docs/` is set in Kalam Bold by Indian Type Foundry, [SIL Open Font License 1.1](docs/Kalam-OFL.txt).

@@ -5,28 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who signed this? 15 green verdicts, asked in Sentry</title>
 <meta name="description" content="My AI desk gave 15 verdicts, and every one is ok in Sentry. Guess which 3 the judge signed, then open Sentry's record of each.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src data:; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%238a1c33'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='%23f6d27a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="page.css">
 </head>
 <body>
 <header class="top">
   <h1>Who signed this?</h1>
-  <p>My AI agents set the odds that an Indian stock beats the market. A bigger model, the judge, should have the last word: raise, lower or keep them. Here are the verdicts on 15 companies. In Sentry, the judge's span is <b class="ok">ok</b> on every one.</p>
+  <p>My AI agents set the odds that a stock beats the market, and a bigger model, the judge, should sign each verdict. Here are 15. Every slip says Judge. In Sentry every one is <b class="ok">ok</b>.</p>
   <p id="watch-link" hidden><a href="#watch">Watch the agents run, call by call</a>, or guess first, below.</p>
 </header>
 <main>
   <noscript><p class="ask">This page needs JavaScript. The same records are described in the <a href="https://github.com/harsha31bs07-blip/finzeta-traced#who-signed-this">README</a>.</p></noscript>
-  <p class="sub" id="days-label" hidden>Six runs, and how many of the 15 the judge signed</p>
+  <p class="sub" id="days-label" hidden>Signed by the judge, of 15, in six runs</p>
   <nav class="days" aria-labelledby="days-label" id="days" hidden></nav>
   <section aria-labelledby="ask">
     <h2 id="ask" tabindex="-1"></h2>
     <p id="score" hidden></p>
     <p id="note"></p>
-    <p id="back" hidden></p>
     <ul class="cards" id="cards"></ul>
-    <div class="actions" id="actions" hidden><button type="button" class="main" id="reveal">Ask Sentry</button><span id="picked" aria-hidden="true"></span></div>
+    <div class="actions" id="actions" hidden><button type="button" class="main" id="reveal">Ask Sentry</button><button type="button" class="main" id="again" hidden>Let the judge come back</button><span id="picked" aria-hidden="true"></span></div>
     <p class="sr" role="status" id="status"></p>
+  </section>
+  <section id="later" hidden aria-labelledby="later-title">
+    <h2 id="later-title" tabindex="-1">The judge came back</h2>
+    <p id="back"></p>
+    <div id="stake" hidden>
+      <h3>UltraTech Cement: the signature decided the answer</h3>
+      <div class="odds" role="img" aria-label="Odds that UltraTech Cement beats the market. By the stand-in 48 percent, by the judge 52 percent. The line in the middle is 50 percent.">
+        <span class="pin by-standin"><span class="standin"><b>48%</b> the stand-in</span></span>
+        <span class="pin by-judge"><span class="judge"><b>52%</b> the judge</span></span>
+        <span class="axis"></span>
+        <span class="side">falls behind the market</span><span class="mid">50%</span><span class="side end">beats the market</span>
+      </div>
+      <p>The price model gave 52%. The stand-in said lower, and my app went to 48%, the other side of the line. The judge read the same file and kept the 52%. That does not make the judge right. It makes the signature part of the answer.</p>
+    </div>
   </section>
   <section id="run" hidden aria-labelledby="run-title">
     <h2 id="run-title"></h2>
@@ -52,10 +65,13 @@
   <section class="about">
     <h2>What this page is</h2>
     <p>These are real runs. Models, times, tokens and error codes were copied from Sentry on 24 December 2026, and what the judge said later on the day it said it. What each first verdict said comes from the app's own saved answers. It is a recording, not a live lookup. In the app, the button "Who signed this?" under a verdict asks Sentry itself, once you give it a token that can read your traces.</p>
-    <p>In the trace, <b>ok</b> is the status of the judge's agent span. Calls that failed are spans of their own below it, marked as errors. <b>Wanted</b> is an attribute my code adds to each call, <code>finzeta.model_requested</code>. <b>Called</b> and <b>Answered</b> are <code>gen_ai.request.model</code> and <code>gen_ai.response.model</code>, from Sentry's own integration. The number of an error, such as 503 or 429, is the HTTP status of the request below that call, <code>http.response.status_code</code>.</p>
-    <p>Every answer to a call for gemini-3.5-flash here came back as gemini-3.6-flash, and when Google refuses such a call, its message names gemini-3.6-flash. So I count both names as the judge's model.</p>
-    <p>The same 15 companies were judged in every run. The code was not the same each time, and neither was the load at Google. Two more runs of these 15 are not shown. On 16 December most of the day's calls were spent before the run began, and the judge signed none. In a second run on 22 December, a judge from another provider signed 15 of 15.</p>
-    <p>Who signed a verdict does not say whether it is right. A card shows what the signer said; the app's own rules can still leave the odds as they were. This is research and education, not investment advice.</p>
+    <details>
+      <summary>How to read it, and what it cannot show</summary>
+      <p>In the trace, <b>ok</b> is the status of the judge's agent span. Calls that failed are spans of their own below it, marked as errors. <b>Wanted</b> is an attribute my code adds to each call, <code>finzeta.model_requested</code>. <b>Called</b> and <b>Answered</b> are <code>gen_ai.request.model</code> and <code>gen_ai.response.model</code>, from Sentry's own integration. The number of an error, such as 503 or 429, is the HTTP status of the request below that call, <code>http.response.status_code</code>.</p>
+      <p>Every answer to a call for gemini-3.5-flash here came back as gemini-3.6-flash, and when Google refuses such a call, its message names gemini-3.6-flash. So I count both names as the judge's model.</p>
+      <p>The same 15 companies were judged in every run. The code was not the same each time, and neither was the load at Google. Two more runs of these 15 are not shown. On 16 December most of the day's calls were spent before the run began, and the judge signed none. In a second run on 22 December, a judge from another provider signed 15 of 15.</p>
+      <p>Who signed a verdict does not say whether it is right. A card shows what the signer said; the app's own rules can still leave the odds as they were. This is research and education, not investment advice.</p>
+    </details>
     <p><a href="https://github.com/harsha31bs07-blip/finzeta-traced">Code and how to repeat it</a></p>
   </section>
 </main>

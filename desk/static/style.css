@@ -236,6 +236,19 @@ button[aria-disabled="true"] { opacity: .5; cursor: wait; }
 /* Source dialog: the cited sentence gets a highlighter stroke. */
 dialog { max-width: 720px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .6); }
 dialog::backdrop { background: rgba(33, 23, 15, .55); }
+/* "Who signed this?": a receipt. Yellow is a stand-in, maroon the judge, as on the public page. */
+.receipt { white-space: normal; font-size: 16px; }
+.receipt p { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.receipt h3 { margin: 20px 0 0; padding-top: 16px; border-top: 1px dashed var(--edge); font: 700 18px/1.2 var(--serif); }
+.receipt dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 14px 0 0; }
+.receipt dt { color: var(--muted); }
+.receipt dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.receipt .trace { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.signers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.receipt .signer { margin: 0; padding: 10px 14px 12px; border-radius: 6px; background: var(--khata); color: var(--khata-ink); }
+.receipt .signer.standin { background: var(--mark); color: var(--ink); }
+.signer span { display: block; font-size: 14px; font-weight: 600; }
+.signer b { font: 700 32px/1.1 var(--serif); }
 .close { float: right; border: 0; font-size: 22px; line-height: 1; padding: 0 4px; min-width: 32px; min-height: 32px; }
 .doc { white-space: pre-wrap; overflow-wrap: anywhere; font: 15px/1.6 var(--serif); max-height: 60vh; overflow: auto; }
 mark { color: var(--ink); padding: 0 1px; background: linear-gradient(transparent 8%, var(--mark) 8%, var(--mark) 92%, transparent 92%) no-repeat 0 0 / 100% 100%; animation: highlight .9s .15s ease-out both; }
