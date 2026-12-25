@@ -45,6 +45,8 @@ python -m tests.trace_demo           # prints the trace of one made-up company
 With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`. The two
 refused calls also arrive there as errors, so expect an issue.
 
+The row to look for is the verdict: `decide gemini-3.5-flash  keep, signed_by gemini-3.1-flash-lite`. It carries the name of the judge's model, which was asked, and a Lite model gave it.
+
 The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
 network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
 `parse ViewOut` span fails, and the last line shows the tokens it cost, which the desk's own meter misses.

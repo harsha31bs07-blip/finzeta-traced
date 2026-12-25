@@ -6,6 +6,7 @@
 The fake network refuses every call to the judge's model, so the trace shows a Lite model answering for the judge.
 """
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -17,7 +18,7 @@ from desk import tracing
 from . import test_tracing as fixture
 
 PARSE = "desk.parse"  # shown only when it failed: the model answered, but the desk could not use it
-SHOWN = ("desk.company", "desk.verify", "gen_ai.invoke_agent", "gen_ai.chat", "gen_ai.execute_tool")
+SHOWN = ("desk.company", "desk.verify", "gen_ai.invoke_agent", "gen_ai.chat", "gen_ai.decide", "gen_ai.execute_tool")
 
 
 def line(span: dict) -> str:
@@ -28,6 +29,9 @@ def line(span: dict) -> str:
         text += f" {a['error.type']}"
     if "gen_ai.usage.input_tokens" in a:
         text += f"  tokens {a['gen_ai.usage.input_tokens']} in, {a['gen_ai.usage.output_tokens']} out"
+    if a.get("sentry.op") == "gen_ai.decide" and "gen_ai.output.messages" in a:  # named after the model that was asked
+        said = json.loads(a["gen_ai.output.messages"])[0]["answers"]
+        text += f"  {said['lean']['choice']}, signed_by {said['signed_by']['choice']}"
     if a.get("finzeta.fallback"):
         text += f"  [answers for {a['finzeta.model_requested']}]"
     return text + ("  [empty]" if a.get("finzeta.tool_empty") else "")
