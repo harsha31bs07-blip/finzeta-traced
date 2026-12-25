@@ -323,7 +323,8 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
 - **A tool was wrong, and every span was green.** The skeptic checks its quotes with `verify_quote`. In seven runs it refused 30 of 117, and 7 of the 30 were word for word in the filing.
   Passages are escaped before a model reads them, so that a filing cannot close its own tag and give orders. Most of the time the model writes the `&` of a name as it is. Seven times it copied our `&amp;`
   (`Larsen &amp; Toubro Limited has informed the Exchange`), and all seven were refused. They are three statements, two resignations and a lower margin, and the agent tried each again: two or three times. The same check
-  also dropped one of the 957 claims that the agents reported in these runs. Fixed on Dec 25. Checked again with the fix, those seven and that claim pass, and no other result changes. No live run has used it yet.
+  also dropped one of the 957 claims that the agents reported in these runs. Fixed on Dec 25. Checked again with the fix, those seven and that claim pass, and no other result changes. In a live check of one company on the same day the model
+  copied `Water &amp; Effluent Treatment`, and the quote passed.
 - **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
   waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
   15 companies, same claims, one run per prompt): 54 successful calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
