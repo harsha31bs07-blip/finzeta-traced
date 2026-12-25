@@ -58,6 +58,42 @@ live lookup. What each verdict said comes from the app's saved answers. `tests/t
 ### Repeat the finding without a key
 
 ```bash
+python who_answered.py --recorded --agent Judge   # the real records of six runs
+```
+
+```
+== Dec 17, before the fix
+Who gave the last answer?
+  Judge    the wanted model in 3 of 15 | gemini-3.1-flash-lite 9, gemini-3.6-flash 3, gemini-3.5-flash-lite 3
+Who got the answers of gemini-3.5-flash, wanted by Judge?
+  15 of 18 went to other agents: Forensic skeptic (investigation) 8, Judge 3, Fundamentals analyst 2, ...
+Would the usual check, asked against answered, have told you?
+  Judge    flags 0 of 12 by a stand-in, and 2 of 3 by the wanted model
+```
+
+(Shortened.) [`traces/model_calls.json`](traces/model_calls.json) holds the 1,446 model calls of these runs as Sentry recorded them, copied on Dec 25: agent, model
+wanted, asked and answered, time, status and tokens. No prompts and no answers. `tests/test_who_answered.py` recomputes our numbers from it, so a wrong one fails the build.
+
+**The usual check gets this backwards.** Sentry records the model a call asked for and the one that answered, so comparing the two looks like the way to find a swap. On the
+five days with the judge on Gemini it flags none of the 41 verdicts that a stand-in signed, and 33 of the 34 that the judge signed itself. A fallback in our own code asks the small model
+directly, so asked and answered are the same. And Google answers for `gemini-3.5-flash` under the name `gemini-3.6-flash`, so the real judge looks like the swap. In 16 of the
+41 there is not even a failed call before the answer. Only the model we had *wanted* shows it, and a trace holds that only if you record it (`finzeta.model_requested`).
+
+### Ask your own traces
+
+The same file reads any Sentry project. It uses Python's standard library only, needs a token with the single permission `org:read` in `SENTRY_AUTH_TOKEN`, and asks for no prompts and no answers:
+
+```bash
+python who_answered.py --org my-org --project my-project --days 7                                  # which models gave each agent its last answer
+python who_answered.py --org my-org --project my-project --expect "Judge=gemini-3.5-flash"         # and how often it was not the one you wanted
+```
+
+If your calls record the wanted model, name that attribute with `--wanted`. An agent run is the group of model calls below one agent span. For data kept in the EU add `--url https://de.sentry.io`.
+A name under which the provider answers for the wanted model counts as that model, so look at the names it prints: a provider that really swaps models would pass as an alias here.
+
+### Simulate the cause without a key
+
+```bash
 python -m tests.quota_demo           # 15 made-up companies, analysed twice; about 20 seconds
 ```
 
@@ -280,6 +316,10 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   measured. A majority of three votes lowered the 24% to 14%. So it is an option (see [Models and cost](#models-and-cost)), not the default.
 - **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
   models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
+- **A tool was wrong, and every span was green.** The skeptic checks its quotes with `verify_quote`. In seven runs it refused 30 of 117, and 7 of the 30 were word for word in the filing.
+  Passages are escaped before a model reads them, so that a filing cannot close its own tag and give orders. Most of the time the model writes the `&` of a name as it is. Seven times it copied our `&amp;`
+  (`Larsen &amp; Toubro Limited has informed the Exchange`), and all seven were refused. They are three statements, two resignations and a lower margin, and the agent tried each again: two or three times. The same check
+  also dropped one of the 957 claims that the agents reported in these runs. Fixed on Dec 25. Checked again with the fix, those seven and that claim pass, and no other result changes. No live run has used it yet.
 - **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
   waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
   15 companies, same claims, one run per prompt): 54 successful calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
