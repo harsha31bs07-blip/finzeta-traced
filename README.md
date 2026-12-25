@@ -1,11 +1,25 @@
-# FinZeta: an AI research desk that shows its proof
+# FinZeta: who signed this verdict?
 
-**On Dec 17 the judge asked for its own Gemini model, and for 12 of 15 companies a smaller Lite model answered. All 12 of
-those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
-answers its model gave, and after five minutes Google began to refuse calls: the daily quota was spent. With that quota
-reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on four later days; on the days of the 2 and the 1, Google was overloaded.
-In one run with the judge on an open-weight model at another provider, all 15 came from it.
-[Repeat the finding](#repeat-the-finding-without-a-key) or [see a whole trace](#see-a-trace-without-any-key), both without a key.
+**FinZeta's AI agents set the odds that a stock beats the market, and a bigger model, the judge, has the last word. On Dec 17 all 15 verdicts were
+green in Sentry. The judge had signed 3.** Smaller models, the stand-ins, had signed the other 12.
+
+[![Fifteen paper slips, all signed "Judge" and stamped ok. After a click on "Ask Sentry", 12 signatures are crossed out and labelled stand-in](docs/who-signed.gif)](https://harsha31bs07-blip.github.io/finzeta-traced/)
+
+| Four ways in | |
+|---|---|
+| **Guess the 3** | [Play it in the browser](https://harsha31bs07-blip.github.io/finzeta-traced/), no login, then let the judge come back |
+| **Watch the agents run** | [One company, call by call](https://harsha31bs07-blip.github.io/finzeta-traced/#watch), as Sentry recorded it |
+| **Count it yourself** | `python who_answered.py --recorded --agent Judge` reads [the real records of six runs](#repeat-the-finding-without-a-key), no key |
+| **Ask your own project** | [`who_answered.py`](#ask-your-own-traces) shows which model gave each of your agents its last answer (needs your Sentry token) |
+
+**Why it happened.** [The traces](#sentry-agent-tracing) showed that the desk's other agents had received 15 of the 18 answers the judge's model gave, and after five
+minutes Google began to refuse calls: the daily quota was spent. With that quota reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on
+four later days; on the days of the 2 and the 1, Google was overloaded. In one run with the judge on an open-weight model at another provider, all 15 came from it.
+
+**What came of it.** Every verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
+[the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2.
+
+## What FinZeta is
 
 FinZeta researches Indian companies, lets agents with different views argue over verified claims, and builds a risk-managed
 **paper** portfolio for first-time investors.
@@ -610,4 +624,4 @@ uvicorn, pytest; development tools: ruff.
 The code and its documentation are under the [MIT License](LICENSE). It does not cover what belongs to others: the
 filings, news and prices in `data/`, the passages quoted from them in `outputs/` and `replay/`, and the company logos in
 `desk/static/logos/` (licence per logo in `credits.json`). Those keep their owners' terms; see [Data sources](#data-sources).
-The signature in `docs/` is set in Kalam Bold by Indian Type Foundry, [SIL Open Font License 1.1](docs/Kalam-OFL.txt).
+The signature in `docs/` and in the app is set in Kalam Bold by Indian Type Foundry, [SIL Open Font License 1.1](docs/Kalam-OFL.txt).

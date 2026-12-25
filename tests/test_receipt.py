@@ -136,7 +136,7 @@ def test_two_signatures(client, monkeypatch):
     partial = {**result, "calls": [{**result["calls"][1], "signature": 1, "response_model": "B"}]}
     summary, text = render(partial, verdict="agreed", sign_1_model="A", sign_2_model="B")
     assert "cannot confirm" in summary and "First signature\nNo call recorded" in text
-    assert '${f.trace_id ? `<button type="button" class="cite" data-receipt aria-haspopup="dialog">Who signed' in JS
+    assert '${f.trace_id ? `<button type="button" class="ask-who" data-receipt aria-haspopup="dialog">Who signed' in JS
     assert '$("#source").showModal()' in JS.split("async function showReceipt()", 1)[1].split("\n}", 1)[0]
 
 
@@ -218,3 +218,20 @@ def test_the_drawn_receipt_drops_no_word():
     assert out["alone"] == lines
     assert out["both"] == ["The stand-in said", "lower", "The judge, later", "keep", *lines]
     assert out["marks"].count("signer standin") == out["marks"].count("signer") == 1
+
+
+def test_the_judges_slip_strikes_out_the_signature_only_when_a_stand_in_signed():
+    script = """
+    const esc = String;
+    HELPERS
+    const f = { trace_id: "t", judge_model: "flash", judge_stand_in: false };
+    console.log(JSON.stringify([f, { ...f, judge_stand_in: true }, { ...f, trace_id: "" },
+      { ...f, judge_stand_in: true, verdict: "agreed" }, { judge_model: "" }].map(judgeSlip)));
+    """
+    own, lite, untraced, two, unknown = _node(script.replace("HELPERS", _js_functions("ruledBy", "judgeSlip")))
+    signature, button = ">Judge</span>", "Who signed this?</button>"
+    assert signature in own and button in own and "not-judge" not in own
+    assert signature in lite and button in lite and 'class="slip not-judge"' in lite
+    assert signature in untraced and button not in untraced  # nothing to look up in Sentry
+    assert signature not in two and "not-judge" not in two  # two models signed: the text says who
+    assert unknown == ""

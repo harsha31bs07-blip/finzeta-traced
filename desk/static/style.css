@@ -182,7 +182,7 @@ th[aria-sort] { color: var(--ink); }
 .scorecard li.ok { border-top-color: var(--proof); }
 .scorecard li.warn { border-top-color: var(--ochre); }
 .scorecard li.bad { border-top-color: var(--alarm); }
-.scorecard .k { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.scorecard .k { display: block; font-size: 13px; color: var(--muted); }
 .scorecard .v { display: block; font: 700 18px/1.3 var(--serif); margin: 2px 0; }
 .scorecard .d { display: block; font-size: 13px; color: var(--muted); line-height: 1.35; }
 .block > summary { cursor: pointer; font-weight: 600; color: var(--proof); min-height: 28px; padding: 3px 0; width: fit-content; }
@@ -236,6 +236,22 @@ button[aria-disabled="true"] { opacity: .5; cursor: wait; }
 /* Source dialog: the cited sentence gets a highlighter stroke. */
 dialog { max-width: 720px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px -20px rgba(0, 0, 0, .6); }
 dialog::backdrop { background: rgba(33, 23, 15, .55); }
+/* The judge's block is a slip with a signature. The signature: Kalam Bold, SIL Open Font License 1.1 (docs/Kalam-OFL.txt), only the letters of "Judge". */
+@font-face { font-family: "Judge hand"; src: url(data:font/woff;base64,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) format("woff"); }
+.slip { max-width: 560px; margin: 0 0 16px; padding: 12px 20px 18px; background: var(--paper); border: 1px solid var(--line); border-top: 4px solid var(--ink); border-radius: 4px; }
+.slip .ink { position: relative; display: inline-block; padding: 0 6px; font: 44px/1.15 "Judge hand", "Segoe Script", cursive; color: var(--brand); transform: rotate(-4deg); }
+.slip .sub { margin: 6px 0 0; font-size: 15px; color: var(--ink); }
+.slip .sub:first-child { margin-top: 0; }
+.slip.not-judge .ink { color: color-mix(in srgb, var(--brand) 50%, var(--paper)); }
+.slip.not-judge .ink::after { content: ""; position: absolute; left: 0; right: -6px; top: 48%; height: 4px; border-radius: 2px; background: var(--ink); transform: rotate(-4deg); }
+.slip.not-judge .sub { margin-top: -10px; }
+.slip.not-judge .pill { position: relative; margin-right: 6px; padding: 3px 12px 4px; border-radius: 4px; font-size: 16px; background: #f3b83f; color: #1c1611; transform: rotate(-3deg); } /* the same yellow on both themes: it means a stand-in */
+.ask-who { margin-top: 14px; min-height: 44px; padding: 8px 20px; border: 0; border-radius: 6px; font: 600 16px/1.2 var(--sans, inherit); background: var(--khata); color: var(--khata-ink); cursor: pointer; }
+.ask-who:hover { filter: brightness(1.12); }
+#company > h3 { margin: 28px 0 8px; }
+#company .kv { gap: 10px 20px; margin-top: 16px; }
+#company .card-head h2 .sub { margin: 0 0 0 10px; font: 400 14px/1.3 var(--sans, inherit); }
+#h-company:focus-visible { outline: 2px solid transparent; box-shadow: none; } /* the script puts the focus here for screen readers; a frame around a heading looks like a fault */
 /* "Who signed this?": a receipt. Yellow is a stand-in, maroon the judge, as on the public page. */
 .receipt { white-space: normal; font-size: 16px; }
 .receipt p { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
@@ -246,7 +262,7 @@ dialog::backdrop { background: rgba(33, 23, 15, .55); }
 .receipt .trace { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .signers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .receipt .signer { margin: 0; padding: 10px 14px 12px; border-radius: 6px; background: var(--khata); color: var(--khata-ink); }
-.receipt .signer.standin { background: var(--mark); color: var(--ink); }
+.receipt .signer.standin { background: #f3b83f; color: #1c1611; }
 .signer span { display: block; font-size: 14px; font-weight: 600; }
 .signer b { font: 700 32px/1.1 var(--serif); }
 .close { float: right; border: 0; font-size: 22px; line-height: 1; padding: 0 4px; min-width: 32px; min-height: 32px; }
@@ -280,11 +296,11 @@ footer p { margin: 0 0 6px; }
 @media (max-width: 480px) {
   .hide-xs { display: none; } .top, .grid { padding-left: 12px; padding-right: 12px; } .card { padding: 14px 12px 14px 26px; }
   .row { grid-template-columns: 1fr; } .bar { display: none; } h1 { font-size: 30px; } .seal { width: 40px; height: 40px; }
-  .kv { grid-template-columns: 1fr; } .scorecard { grid-template-columns: 1fr; } .big { font-size: 44px; }
+  .kv, #company .kv { grid-template-columns: 1fr; gap: 2px; } #company .kv dd { margin-bottom: 12px; } #company .card-head h2 .sub { flex-basis: 100%; margin-left: 0; } .scorecard { grid-template-columns: 1fr; } .big { font-size: 44px; }
   .table-tools input[type="search"], .table-tools select { min-width: 0; } .table-tools label:not(.check) { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-@media (forced-colors: active) { .pill, .cite, .stamp { border: 1px solid CanvasText; } .bar i { background: CanvasText; } .card { background-image: none; } }
+@media (forced-colors: active) { .pill, .cite, .stamp, .ask-who { border: 1px solid CanvasText; } .bar i { background: CanvasText; } .card { background-image: none; } }
 @media print {
   .sections, .skip-link, .desk, .table-tools, .actions, .star, .company-actions, footer button, .speak, [data-speak], .lang-switch, #blocked-filters { display: none !important; }
   body { background: #fff; color: #000; } .card { box-shadow: none; break-inside: avoid; background-image: none; } .top { background: #fff; color: #000; }
