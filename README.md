@@ -16,7 +16,7 @@ green in Sentry. The judge had signed 3.** Smaller models, the stand-ins, had si
 minutes Google began to refuse calls: the daily quota was spent. With that quota reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on
 four later days; on the days of the 2 and the 1, Google was overloaded. In one run with the judge on an open-weight model at another provider, all 15 came from it.
 
-**What came of it.** Every verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
+**What came of it.** Every traced verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
 [the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2.
 
 ## What FinZeta is
