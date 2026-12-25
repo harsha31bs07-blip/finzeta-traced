@@ -138,8 +138,18 @@ function drawStrip(run) {
   const answers = calls.filter((c) => c.ok), others = answers.filter((c) => c.agent !== "Judge").length, came = Math.max(...answers.map((c) => c.at + c.took)), after = calls.filter((c) => c.at > came);
   $("run-title").textContent = others ? "So where was the judge?" : "Who used the judge's model in this run?";
   $("run-note").textContent = others
-    ? `My own other agents got there first. The judge's model gave ${answers.length} answers, and ${others} went to them. They research, argue and explain with small models, but when those were busy, my old code let them use the judge's. Google's free tier gives it 20 calls a day, and some failed calls seem to count too. After its last answer, ${after.length} more calls to it all failed: ${tally(after)}.`
+    ? `My own other agents got there first. The judge's model gave ${answers.length} answers, and ${others} went to them. They research, argue and explain with small models, but when those were busy, my old code let them use the judge's.`
     : `Only the judge. ${answers.length} of its calls got an answer, ${calls.length - answers.length} failed: ${tally(calls.filter((c) => !c.ok))}.`;
+  $("run-limit").textContent = others ? `Google's free tier gives the judge's model 20 calls a day, and some failed calls seem to count too. After its last answer, ${after.length} more calls to it all failed: ${tally(after)}.` : "";
+  // One square for each answer: full is the judge's, empty was used up by another agent.
+  $("answers").replaceChildren(...answers.map((_, i) => {
+    const square = el("i", null, i < others ? "taken" : null);
+    square.style.setProperty("--i", i);
+    return square;
+  }));
+  const kept = answers.length - others, part = (n, text, cls) => { const s = el("span"); s.append(el("i", null, cls), ` ${n} ${text}`); return s; };
+  $("answers-key").replaceChildren(...(others ? [part(others, "used by my other agents", "taken")] : []), part(kept, "for the judge"));
+  $("answers").setAttribute("aria-label", `${answers.length} answers of the judge's model: ${others} used by other agents, ${kept} for the judge.`);
   $("strip").replaceChildren(...rows.map(([name, list]) => {
     const row = el("div", null, "row"), track = el("div", null, "track");
     row.append(el("p", `${name}: ${list.length ? count(list) : "no calls"}`), track);
@@ -220,12 +230,12 @@ $("reveal").onclick = () => {
   $("ask").focus({ preventScroll: true });
   $("days").scrollIntoView({ block: "start", behavior: calm() });
 };
-// The odds move when somebody looks, not while they are still below the screen.
-new IntersectionObserver((seen, watcher) => {
-  if (!seen.some((e) => e.isIntersecting)) return;
-  watcher.disconnect();
-  document.querySelector(".odds").classList.add("seen");
-}, { threshold: 0.8 }).observe(document.querySelector(".odds"));
+// These two pictures move when somebody looks, not while they are still below the screen.
+const looked = new IntersectionObserver((seen) => {
+  for (const e of seen) if (e.isIntersecting) { e.target.classList.add("seen"); looked.unobserve(e.target); }
+}, { threshold: 0.8 });
+looked.observe(document.querySelector(".odds"));
+looked.observe($("answers"));
 // The second beat: the judge's own answers land on the slips first, then the story below opens.
 $("again").onclick = () => {
   state.later = true;

@@ -87,6 +87,16 @@ h3 { font: 700 21px/1.25 var(--serif); margin: 28px 0 0; }
 .side, .mid { position: absolute; bottom: 14px; font-size: 15px; color: var(--muted); }
 .side { left: 16px; } .side.end { left: auto; right: 16px; }
 .mid { left: 50%; transform: translateX(-50%); font-weight: 700; color: var(--ink); }
+/* The answers of the judge's model. Full: the judge got it. Empty: another agent had used it up. */
+.answers { display: grid; grid-template-columns: repeat(9, minmax(0, 40px)); gap: 8px; margin-top: 16px; }
+.answers i, #answers-key i { aspect-ratio: 1; border-radius: 5px; background: var(--khata); border: 2px solid var(--khata); }
+.answers .taken, #answers-key .taken { background: none; border: 2px dashed var(--edge); }
+.answers.seen .taken { animation: used .3s ease-out backwards; animation-delay: calc(var(--i) * 60ms + .2s); }
+@keyframes used { from { background: var(--khata); border: 2px solid var(--khata); } }
+#answers-key { flex-wrap: wrap; margin-top: 12px; gap: 4px 24px; color: var(--ink); }
+#answers-key i { display: inline-block; width: 16px; margin-right: 4px; vertical-align: -2px; border-radius: 3px; }
+#run-limit:empty { display: none; }
+#run-limit, #run-limit:empty + .sub { margin-top: 24px; }
 .strip { margin-top: 16px; border: 1px solid var(--line); border-radius: 5px; background: var(--card); padding: 12px 14px 26px; position: relative; }
 .row + .row { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .row p { margin: 0; font-size: 15px; }
@@ -155,5 +165,5 @@ summary { cursor: pointer; color: var(--proof); font-weight: 600; padding: 4px 0
   .side.end { text-align: right; }
 }
 /* Contrast themes and printers drop backgrounds, and these marks are nothing else. */
-.dot, .dot::before, .dot::after, .wait, .wait i, .days button[aria-pressed="true"], .judge, .standin, .axis, .axis::after, .pin::after, .not-judge .sign::after { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-@media (prefers-reduced-motion: reduce) { .shown *, .shown *::after, .odds *, .odds *::after { animation: none !important; } }
+.dot, .dot::before, .dot::after, .wait, .wait i, .days button[aria-pressed="true"], .judge, .standin, .answers i, #answers-key i, .axis, .axis::after, .pin::after, .not-judge .sign::after { forced-color-adjust: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media (prefers-reduced-motion: reduce) { .shown *, .shown *::after, .odds *, .odds *::after, .answers * { animation: none !important; } }
