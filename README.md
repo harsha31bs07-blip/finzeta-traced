@@ -222,8 +222,13 @@ settings to read, `SENTRY_DSN` to record the answers and `GEMINI_API_KEY`. `--st
 - **The answer is a new Judge span** in the environment `countersign`, in a trace of its own. It has a span link to the first verdict, shares its conversation and
   carries `finzeta.countersigns` (the id of the first Judge span), `finzeta.first_model`, `finzeta.first_lean`, `finzeta.lean` and
   `finzeta.same_lean`. To see where the judge says something else: `has:finzeta.countersigns tags[finzeta.same_lean,boolean]:false`.
+  Sentry's trace view does not show this kind of link, but a search finds it: `sentry.links:*<id of the first Judge span>*`.
 - **The first verdict stays.** The odds on the page do not move. "Who signed this?" shows both answers. That the judge says something else does not mean
   that it is right.
+
+On Dec 25 the judge came back for the run of Dec 17. It read all 12 files that a stand-in had signed and said the same on 10. On the other two, Titan and
+UltraTech Cement, the stand-in had said `lower` and the judge said `keep`. Asked again about the 3 files it had signed itself, it said the same 3 times.
+The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
 
 ### Put a judge on trial
 
