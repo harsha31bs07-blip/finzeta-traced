@@ -2,7 +2,7 @@
 
 **On Dec 17 the judge asked for its own Gemini model, and for 12 of 15 companies a smaller Lite model answered. All 12 of
 those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
-answers its model gave, and the daily quota was gone after five minutes. With that quota
+answers its model gave, and after five minutes Google began to refuse calls: the daily quota was spent. With that quota
 reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on four later days; on the days of the 2 and the 1, Google was overloaded.
 In one run with the judge on an open-weight model at another provider, all 15 came from it.
 [Repeat the finding](#repeat-the-finding-without-a-key) or [see a whole trace](#see-a-trace-without-any-key), both without a key.
