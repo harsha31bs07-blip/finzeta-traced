@@ -143,8 +143,8 @@ def test_the_report_names_who_used_up_a_model():
 class FakeSentry:
     """Two pages in Sentry's own shape; numbers come as numbers or text, a refused call has no tokens."""
 
-    def __init__(self, error=None, endless=False):
-        self.urls, self.tokens, self.error, self.endless = [], [], error, endless
+    def __init__(self, error=None, endless=False, nameless=False):
+        self.urls, self.tokens, self.error, self.endless, self.nameless = [], [], error, endless, nameless
 
     def open(self, request, timeout):
         self.urls.append(request.full_url)
@@ -158,6 +158,8 @@ class FakeSentry:
         row |= {"precise.start_ts": 1.5 if last else "2.5", "span.duration": 12.4, "span.status": "ok"}
         row |= {"gen_ai.request.model": "big", "gen_ai.response.model": "big", "my.wanted": "big"}
         row |= {"tags[gen_ai.usage.input_tokens,number]": 7.0, "gen_ai.input.messages": "a prompt"}
+        if self.nameless:  # a call outside any agent, beside the judge, who wanted a smaller model
+            above["gen_ai.agent.name"], row["my.wanted"] = None, "big" if last else "small"
         answer = io.BytesIO(json.dumps({"data": [above, row] if last else [row]}).encode())
         more = "false" if last else "true"
         answer.headers = {
@@ -191,6 +193,14 @@ def test_a_project_is_read_page_by_page_and_no_text_is_kept(sentry, tmp_path, ca
     calls = who.load(kept)[0]["calls"]
     assert [c["agent"] for c in calls] == ["Judge", "Judge"]
     assert [(c["start"], c["ms"], c["in"], c["out"]) for c in calls] == [(1.5, 12, 7, None), (2.5, 12, 7, None)]
+
+
+def test_calls_without_any_agent_name_are_no_crash(sentry, capsys):
+    sentry(nameless=True)
+    assert who.main(["--org", "o", "--project", "1", "--wanted", "my.wanted"]) == 0
+    printed = capsys.readouterr().out
+    assert "wanted by (no agent name)?" in printed
+    assert "1 of 2 went to other agents" in printed and "None" not in printed
 
 
 def test_a_busy_project_stops_at_a_limit_and_says_so(sentry, monkeypatch, capsys):

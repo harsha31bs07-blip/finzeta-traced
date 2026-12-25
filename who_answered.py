@@ -40,6 +40,7 @@ FIELDS = {  # what is kept of a model call: names, times and counts. Never a pro
 # Sentry's own word for a model call, whatever the operation is called. A verdict or an embedding is no agent's answer.
 _CALLS = "(gen_ai.operation.type:ai_client !span.op:[gen_ai.decide,gen_ai.evaluate,gen_ai.embeddings])"
 _AGENTS = "span.op:gen_ai.invoke_agent"
+NAMELESS = "(no agent name)"  # a model call outside any agent, or deeper than one level below it
 PAGES = 100  # of 100 records each: a busy project must not keep the reader waiting for an hour
 _NUMBERS = {"start": float, "ms": round, "in": int, "out": int}
 
@@ -87,7 +88,7 @@ def fetch(url: str, org: str, project: str, wanted: str | None = None, **params:
     else:
         print("That is the limit. Older ones are left out: use fewer --days or one --environment.", file=sys.stderr)
     for call in found.values():  # some frameworks name the agent only on the span above its calls
-        call["agent"] = call["agent"] or agents.get((call["trace"], call["run"]))
+        call["agent"] = call["agent"] or agents.get((call["trace"], call["run"])) or NAMELESS
     return sorted(found.values(), key=lambda call: call["start"])
 
 
@@ -146,7 +147,7 @@ def report(calls: list[dict], expect: dict[str, str], served: dict[str, set[str]
     by_agent: dict[str, list[dict]] = collections.defaultdict(list)
     for e in ends:
         if only in (None, e["agent"]):
-            by_agent[e["agent"] or "(no agent name)"].append(e)
+            by_agent[e["agent"]].append(e)
     for agent, group in by_agent.items():
         known = [e for e in group if e["own"] is not None]
         verdict = f"the wanted model in {sum(e['own'] for e in known)} of {len(known)}"
