@@ -118,6 +118,15 @@ def test_an_alias_is_no_stand_in_and_the_last_answer_counts():
     assert {e["run"]: e["own"] for e in signed} == {"r1": True, "r2": False, "r3": False}
 
 
+def test_without_a_wanted_model_only_a_fallback_after_a_failed_call_shows():
+    calls = [
+        call(run="r1", status="error", answered=None),
+        call(run="r1", asked="small", answered="small", start=2.0),
+        call(run="r2", asked="small", answered="small", start=3.0),  # went straight to the small model
+    ]
+    assert "1 of 2 asked another first" in who.report(calls, {}, who.served_as(calls))
+
+
 def test_the_report_names_who_used_up_a_model():
     calls = [call(), call(agent="Search", run="r2", wanted="small"), call(agent="Search", run="r3", wanted="small")]
     text = who.report(calls, {"Judge": "big"}, who.served_as(calls))
@@ -137,11 +146,13 @@ class FakeSentry:
         if self.error:
             raise urllib.error.HTTPError(request.full_url, self.error, "no", {}, None)
         last = "cursor=" in request.full_url
-        row = {"trace": "t", "id": "2" if last else "1", "parent_span": "p", "gen_ai.agent.name": "Judge"}
+        above = {"trace": "t", "id": "p", "span.op": "gen_ai.invoke_agent", "gen_ai.agent.name": "Judge"}
+        row = {"trace": "t", "id": "2" if last else "1", "parent_span": "p", "span.op": "gen_ai.chat"}
+        row["gen_ai.agent.name"] = None if last else "Judge"  # LangGraph and plain OpenAI calls carry no name
         row |= {"precise.start_ts": 2.5 if last else "1.5", "span.duration": 12.4, "span.status": "ok"}
         row |= {"gen_ai.request.model": "big", "gen_ai.response.model": "big", "my.wanted": "big"}
         row |= {"tags[gen_ai.usage.input_tokens,number]": 7.0, "gen_ai.input.messages": "a prompt"}
-        answer = io.BytesIO(json.dumps({"data": [row]}).encode())
+        answer = io.BytesIO(json.dumps({"data": [above, row] if last else [row]}).encode())
         more = "false" if last else "true"
         answer.headers = {
             "Link": '<https://x>; rel="previous"; results="false"; cursor="0:0:1", '
@@ -167,11 +178,12 @@ def test_a_project_is_read_page_by_page_and_no_text_is_kept(sentry, tmp_path, ca
     assert who.main(options) == 0
     assert len(fake.urls) == 2 and set(fake.tokens) == {"Bearer secret-token"}
     asked = urllib.parse.parse_qs(urllib.parse.urlsplit(fake.urls[0]).query)
-    assert asked["query"] == ["span.op:gen_ai.chat project:web"] and asked["environment"] == ["prod"]
+    assert asked["query"][0].endswith(" project:web") and asked["environment"] == ["prod"]
     assert not any("messages" in f for f in asked["field"])
     assert "the wanted model in 1 of 1" in (printed := capsys.readouterr().out) and "secret-token" not in printed
     assert "a prompt" not in kept.read_text(encoding="utf-8")
     calls = who.load(kept)[0]["calls"]
+    assert [c["agent"] for c in calls] == ["Judge", "Judge"]
     assert [(c["start"], c["ms"], c["in"], c["out"]) for c in calls] == [(1.5, 12, 7, None), (2.5, 12, 7, None)]
 
 

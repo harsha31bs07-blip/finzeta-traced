@@ -37,6 +37,9 @@ FIELDS = {  # what is kept of a model call: names, times and counts. Never a pro
     "in": "tags[gen_ai.usage.input_tokens,number]",
     "out": "tags[gen_ai.usage.output_tokens,number]",
 }
+# Sentry's own word for a model call, whatever the operation is called. A verdict or an embedding is no agent's answer.
+_CALLS = "(gen_ai.operation.type:ai_client !span.op:[gen_ai.decide,gen_ai.evaluate,gen_ai.embeddings])"
+_AGENTS = "span.op:gen_ai.invoke_agent"
 _NUMBERS = {"start": float, "ms": round, "in": int, "out": int}
 
 
@@ -52,29 +55,35 @@ def fetch(url: str, org: str, project: str, wanted: str | None = None, **params:
     if not url.startswith("https://") or not all(re.fullmatch(r"[\w-]+", slug) for slug in (org, project)):
         raise ValueError("the address must start with https://, and org and project are slugs or numbers")
     fields = FIELDS | ({"wanted": wanted} if wanted else {})
-    query = "span.op:gen_ai.chat"
+    query = f"({_CALLS} OR {_AGENTS})"
     if project.isdigit():
         params["project"] = project
     else:
         query += f" project:{project}"
     params |= {"dataset": "spans", "query": query, "per_page": "100", "sampling": "HIGHEST_ACCURACY"}
     params["sort"] = "precise.start_ts"  # without an order, pages repeat rows
-    opener, found = urllib.request.build_opener(_NoRedirect), {}
+    opener, found, agents = urllib.request.build_opener(_NoRedirect), {}, {}
     while True:
-        asked = urllib.parse.urlencode({**params, "field": ["id", *fields.values()]}, doseq=True)
+        asked = urllib.parse.urlencode({**params, "field": ["id", "span.op", *fields.values()]}, doseq=True)
         request = urllib.request.Request(f"{url.rstrip('/')}/api/0/organizations/{org}/events/?{asked}")
         request.add_header("Authorization", f"Bearer {os.environ['SENTRY_AUTH_TOKEN']}")
         with opener.open(request, timeout=30) as response:
             rows, link = json.load(response)["data"], response.headers.get("Link", "")
         for row in rows:
+            if row["span.op"] == "gen_ai.invoke_agent":
+                agents[row["trace"], row["id"]] = row[FIELDS["agent"]]
+                continue
             call = {name: row.get(field) for name, field in fields.items()}
             for name, kind in _NUMBERS.items():
                 call[name] = None if call[name] is None else kind(float(call[name]))
             found[row["trace"], row["id"]] = call
         more = re.search(r'rel="next"; results="true"; cursor="([^"]+)"', link)
         if not more:
-            return list(found.values())
+            break
         params["cursor"] = more[1]
+    for call in found.values():  # some frameworks name the agent only on the span above its calls
+        call["agent"] = call["agent"] or agents.get((call["trace"], call["run"]))
+    return list(found.values())
 
 
 def save(path: Path, runs: list[dict]) -> None:
@@ -106,14 +115,16 @@ def served_as(calls: list[dict]) -> dict[str, set[str]]:
 def last_answers(calls: list[dict], expect: dict[str, str], served: dict[str, set[str]]) -> list[dict]:
     """The answer each agent run ended with, the model that was wanted for it, and whether that model gave it."""
     ends: dict[tuple, dict] = {}
+    first: dict[tuple, str] = {}
     for c in sorted(calls, key=lambda c: c["start"]):
+        first.setdefault((c["trace"], c["run"], c["agent"]), c["asked"])
         if c["status"] == "ok" and c["answered"]:
             ends[c["trace"], c["run"], c["agent"]] = c
     signed = []
-    for c in ends.values():
+    for run, c in ends.items():
         wanted = expect.get(c["agent"]) or c.get("wanted")
         own = None if not wanted else c["answered"] == wanted or c["answered"] in served.get(wanted, ())
-        signed.append({**c, "wanted": wanted, "own": own, "flagged": c["asked"] != c["answered"]})
+        signed.append({**c, "wanted": wanted, "own": own, "flagged": c["asked"] != c["answered"], "first": first[run]})
     return signed
 
 
@@ -133,12 +144,16 @@ def report(calls: list[dict], expect: dict[str, str], served: dict[str, set[str]
             by_agent[e["agent"] or "(no agent name)"].append(e)
     for agent, group in by_agent.items():
         known = [e for e in group if e["own"] is not None]
-        verdict = (
-            f"the wanted model in {sum(e['own'] for e in known)} of {len(known)}" if known else "wanted model not given"
-        )
-        lines.append(f"  {agent:34} {verdict:28} | {_counted(e['answered'] for e in group)}")
+        verdict = f"the wanted model in {sum(e['own'] for e in known)} of {len(known)}"
+        if not known:
+            verdict = f"{sum(e['first'] != e['asked'] for e in group)} of {len(group)} asked another first"
+        lines.append(f"  {agent:34} {verdict:29} | {_counted(e['answered'] for e in group)}")
     if not any(e["wanted"] for e in ends):
-        lines += ["", 'To see stand-ins, say what you wanted: --expect "AGENT=MODEL" or --wanted ATTRIBUTE.']
+        lines += [
+            "",
+            "A fallback that went straight to the other model does not show here. To see it, say what you wanted:",
+        ]
+        lines.append('--expect "AGENT=MODEL" or --wanted ATTRIBUTE.')
         return "\n".join(lines)
 
     wants: dict[str, set[str]] = collections.defaultdict(set)

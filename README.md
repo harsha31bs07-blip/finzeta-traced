@@ -88,6 +88,9 @@ python who_answered.py --org my-org --project my-project --days 7               
 python who_answered.py --org my-org --project my-project --expect "Judge=gemini-3.5-flash"         # and how often it was not the one you wanted
 ```
 
+This is not special to our desk. On Dec 25 we ran one small agent in five setups against a fake server, where the wanted model was overloaded and a fallback answered. With the OpenAI Agents SDK, LangChain, LangGraph and plain
+OpenAI calls, asked and answered are the same on the call that signed. Only Pydantic AI's `FallbackModel` shows a difference, because it records the whole list of models as asked. With `--expect` the tool names the stand-in in all five.
+
 If your calls record the wanted model, name that attribute with `--wanted`. An agent run is the group of model calls below one agent span. For data kept in the EU add `--url https://de.sentry.io`.
 A name under which the provider answers for the wanted model counts as that model, so look at the names it prints: a provider that really swaps models would pass as an alias here.
 
