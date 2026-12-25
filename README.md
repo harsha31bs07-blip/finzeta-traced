@@ -67,17 +67,17 @@ Who gave the last answer?
   Judge    the wanted model in 3 of 15 | gemini-3.1-flash-lite 9, gemini-3.6-flash 3, gemini-3.5-flash-lite 3
 Who got the answers of gemini-3.5-flash, wanted by Judge?
   15 of 18 went to other agents: Forensic skeptic (investigation) 8, Judge 3, Fundamentals analyst 2, ...
-Would the usual check, asked against answered, have told you?
+Would comparing asked with answered have told you?
   Judge    flags 0 of 12 by a stand-in, and 2 of 3 by the wanted model
 ```
 
 (Shortened.) [`traces/model_calls.json`](traces/model_calls.json) holds the 1,446 model calls of these runs as Sentry recorded them, copied on Dec 25: agent, model
 wanted, asked and answered, time, status and tokens. No prompts and no answers. `tests/test_who_answered.py` recomputes our numbers from it, so a wrong one fails the build.
 
-**The usual check gets this backwards.** Sentry records the model a call asked for and the one that answered, so comparing the two looks like the way to find a swap. On the
+**The obvious check gets this backwards.** Sentry records the model a call asked for and the one that answered, so comparing the two looks like the way to find a swap. On the
 five days with the judge on Gemini it flags none of the 41 verdicts that a stand-in signed, and 33 of the 34 that the judge signed itself. A fallback in our own code asks the small model
-directly, so asked and answered are the same. And Google answers for `gemini-3.5-flash` under the name `gemini-3.6-flash`, so the real judge looks like the swap. In 16 of the
-41 there is not even a failed call before the answer. Only the model we had *wanted* shows it, and a trace holds that only if you record it (`finzeta.model_requested`).
+directly, so asked and answered are the same. And Google answers for `gemini-3.5-flash` under the name `gemini-3.6-flash`, so the real judge looks like the swap. In 18 of the
+41 the trace holds no call to the judge's model at all: the desk saw that this model was not free and asked a small one directly. Only the model we had *wanted* shows it, and a trace holds that only if you record it (`finzeta.model_requested`).
 
 ### Ask your own traces
 
@@ -92,7 +92,8 @@ This is not special to our desk. On Dec 25 we ran one small agent in five setups
 OpenAI calls, asked and answered are the same on the call that signed. Only Pydantic AI's `FallbackModel` shows a difference, because it records the whole list of models as asked. With `--expect` the tool names the stand-in in all five.
 
 If your calls record the wanted model, name that attribute with `--wanted`. An agent run is the group of model calls below one agent span. For data kept in the EU add `--url https://de.sentry.io`.
-A name under which the provider answers for the wanted model counts as that model, so look at the names it prints: a provider that really swaps models would pass as an alias here.
+If the wanted model answers under another name, the tool counts it as the same model and says so: only you can tell an alias from a swap at the provider. Of a busy project it
+reads the newest 10,000 records.
 
 ### Simulate the cause without a key
 

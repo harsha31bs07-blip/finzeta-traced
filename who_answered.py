@@ -40,6 +40,7 @@ FIELDS = {  # what is kept of a model call: names, times and counts. Never a pro
 # Sentry's own word for a model call, whatever the operation is called. A verdict or an embedding is no agent's answer.
 _CALLS = "(gen_ai.operation.type:ai_client !span.op:[gen_ai.decide,gen_ai.evaluate,gen_ai.embeddings])"
 _AGENTS = "span.op:gen_ai.invoke_agent"
+PAGES = 100  # of 100 records each: a busy project must not keep the reader waiting for an hour
 _NUMBERS = {"start": float, "ms": round, "in": int, "out": int}
 
 
@@ -51,7 +52,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def fetch(url: str, org: str, project: str, wanted: str | None = None, **params: str) -> list[dict]:
-    """Every model call of the project in that period, oldest first."""
+    """The model calls of the project in that period, oldest first; of a busy project only the newest ones."""
     if not url.startswith("https://") or not all(re.fullmatch(r"[\w-]+", slug) for slug in (org, project)):
         raise ValueError("the address must start with https://, and org and project are slugs or numbers")
     fields = FIELDS | ({"wanted": wanted} if wanted else {})
@@ -61,9 +62,9 @@ def fetch(url: str, org: str, project: str, wanted: str | None = None, **params:
     else:
         query += f" project:{project}"
     params |= {"dataset": "spans", "query": query, "per_page": "100", "sampling": "HIGHEST_ACCURACY"}
-    params["sort"] = "precise.start_ts"  # without an order, pages repeat rows
+    params["sort"] = "-precise.start_ts"  # without an order, pages repeat rows
     opener, found, agents = urllib.request.build_opener(_NoRedirect), {}, {}
-    while True:
+    for page in range(1, PAGES + 1):
         asked = urllib.parse.urlencode({**params, "field": ["id", "span.op", *fields.values()]}, doseq=True)
         request = urllib.request.Request(f"{url.rstrip('/')}/api/0/organizations/{org}/events/?{asked}")
         request.add_header("Authorization", f"Bearer {os.environ['SENTRY_AUTH_TOKEN']}")
@@ -81,9 +82,13 @@ def fetch(url: str, org: str, project: str, wanted: str | None = None, **params:
         if not more:
             break
         params["cursor"] = more[1]
+        if page % 10 == 0:
+            print(f"{page * 100:,} records read", file=sys.stderr)
+    else:
+        print("That is the limit. Older ones are left out: use fewer --days or one --environment.", file=sys.stderr)
     for call in found.values():  # some frameworks name the agent only on the span above its calls
         call["agent"] = call["agent"] or agents.get((call["trace"], call["run"]))
-    return list(found.values())
+    return sorted(found.values(), key=lambda call: call["start"])
 
 
 def save(path: Path, runs: list[dict]) -> None:
@@ -133,7 +138,7 @@ def _counted(names) -> str:
 
 
 def report(calls: list[dict], expect: dict[str, str], served: dict[str, set[str]], only: str | None = None) -> str:
-    """Who gave each agent its last answer, who used up a wanted model, and what the usual check would have said."""
+    """Who gave the last answers, who used up a wanted model, and whether the two names on a call would show it."""
     ends = last_answers(calls, expect, served)
     answers = [c for c in calls if c["status"] == "ok" and c["answered"]]
     lines = [f"{len(calls)} model calls, {len(answers)} answered, {len(ends)} agent runs with an answer", ""]
@@ -167,17 +172,22 @@ def report(calls: list[dict], expect: dict[str, str], served: dict[str, set[str]
             lines += ["", f"Who got the answers of {model}, wanted by {', '.join(sorted(agents))}?"]
             lines.append(f"  {others} of {len(took)} went to other agents: {_counted(c['agent'] for c in took)}")
 
-    usual = []
+        names = sorted(served.get(model, set()) - {model})
+        if names and (only is None or only in agents):
+            lines += ["", f"{model} answered under another name: {', '.join(names)}. Counted as the same model."]
+            lines.append("  An alias, or a swap at the provider? Only you can tell.")
+
+    compared = []
     for agent, group in by_agent.items():
         missed = [e for e in group if e["own"] is False]
         own = [e for e in group if e["own"]]
         if missed or any(e["flagged"] for e in own):
-            usual.append(
+            compared.append(
                 f"  {agent:34} flags {sum(e['flagged'] for e in missed)} of {len(missed)} by a stand-in, "
                 f"and {sum(e['flagged'] for e in own)} of {len(own)} by the wanted model"
             )
-    if usual:
-        lines += ["", "Would the usual check, asked against answered, have told you?", *usual]
+    if compared:
+        lines += ["", "Would comparing asked with answered have told you?", *compared]
     return "\n".join(lines)
 
 
@@ -195,6 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--expect", action="append", default=[], metavar="AGENT=MODEL", help="the model you wanted")
     ap.add_argument("--save", type=Path, metavar="FILE", help="keep the calls: names, times and counts, no texts")
     a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(errors="replace")  # an agent may have a name that this terminal cannot show
     if any("=" not in e for e in a.expect):
         ap.error("--expect needs AGENT=MODEL")
     expect = dict(e.rsplit("=", 1) for e in a.expect)

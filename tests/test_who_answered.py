@@ -54,14 +54,14 @@ def test_the_other_agents_took_what_we_say_they_took(runs):
     assert took[0]["Forensic skeptic (investigation)"] == 8
 
 
-def test_the_usual_check_has_it_backwards(runs, served):
+def test_comparing_asked_with_answered_has_it_backwards(runs, served):
     signed = [e for day in DAYS for e in verdicts(runs[day], served)]
     stand_ins, own = [e for e in signed if not e["own"]], [e for e in signed if e["own"]]
     assert {e["answered"] for e in stand_ins} == SMALL
     assert (sum(e["flagged"] for e in stand_ins), len(stand_ins)) == (0, 41)
     assert (sum(e["flagged"] for e in own), len(own)) == (33, 34)
-    silent = [e for e in stand_ins if sum(c["run"] == e["run"] for day in DAYS for c in runs[day]) == 1]
-    assert len(silent) == 16  # not even a failed call before it
+    tried = {(c["trace"], c["run"]) for day in DAYS for c in runs[day] if c["asked"] not in SMALL}
+    assert sum((e["trace"], e["run"]) not in tried for e in stand_ins) == 18  # no call to the judge's model at all
 
 
 def test_calls_and_tokens_of_december_20(runs):
@@ -127,6 +127,12 @@ def test_without_a_wanted_model_only_a_fallback_after_a_failed_call_shows():
     assert "1 of 2 asked another first" in who.report(calls, {}, who.served_as(calls))
 
 
+def test_another_name_of_the_wanted_model_is_shown_not_hidden():
+    calls = [call(answered="other-provider/big")]
+    text = who.report(calls, {"Judge": "big"}, who.served_as(calls))
+    assert "big answered under another name: other-provider/big" in text
+
+
 def test_the_report_names_who_used_up_a_model():
     calls = [call(), call(agent="Search", run="r2", wanted="small"), call(agent="Search", run="r3", wanted="small")]
     text = who.report(calls, {"Judge": "big"}, who.served_as(calls))
@@ -137,19 +143,19 @@ def test_the_report_names_who_used_up_a_model():
 class FakeSentry:
     """Two pages in Sentry's own shape; numbers come as numbers or text, a refused call has no tokens."""
 
-    def __init__(self, error=None):
-        self.urls, self.tokens, self.error = [], [], error
+    def __init__(self, error=None, endless=False):
+        self.urls, self.tokens, self.error, self.endless = [], [], error, endless
 
     def open(self, request, timeout):
         self.urls.append(request.full_url)
         self.tokens.append(request.get_header("Authorization"))
         if self.error:
             raise urllib.error.HTTPError(request.full_url, self.error, "no", {}, None)
-        last = "cursor=" in request.full_url
+        last = "cursor=" in request.full_url and not self.endless
         above = {"trace": "t", "id": "p", "span.op": "gen_ai.invoke_agent", "gen_ai.agent.name": "Judge"}
         row = {"trace": "t", "id": "2" if last else "1", "parent_span": "p", "span.op": "gen_ai.chat"}
         row["gen_ai.agent.name"] = None if last else "Judge"  # LangGraph and plain OpenAI calls carry no name
-        row |= {"precise.start_ts": 2.5 if last else "1.5", "span.duration": 12.4, "span.status": "ok"}
+        row |= {"precise.start_ts": 1.5 if last else "2.5", "span.duration": 12.4, "span.status": "ok"}
         row |= {"gen_ai.request.model": "big", "gen_ai.response.model": "big", "my.wanted": "big"}
         row |= {"tags[gen_ai.usage.input_tokens,number]": 7.0, "gen_ai.input.messages": "a prompt"}
         answer = io.BytesIO(json.dumps({"data": [above, row] if last else [row]}).encode())
@@ -185,6 +191,25 @@ def test_a_project_is_read_page_by_page_and_no_text_is_kept(sentry, tmp_path, ca
     calls = who.load(kept)[0]["calls"]
     assert [c["agent"] for c in calls] == ["Judge", "Judge"]
     assert [(c["start"], c["ms"], c["in"], c["out"]) for c in calls] == [(1.5, 12, 7, None), (2.5, 12, 7, None)]
+
+
+def test_a_busy_project_stops_at_a_limit_and_says_so(sentry, monkeypatch, capsys):
+    monkeypatch.setattr(who, "PAGES", 20)
+    fake = sentry(endless=True)
+    assert who.main(["--org", "o", "--project", "1", "--expect", "Judge=big"]) == 0
+    shown = capsys.readouterr()
+    assert len(fake.urls) == 20 and "sort=-precise.start_ts" in fake.urls[0]  # so the newest ones are kept
+    assert "1,000 records read" in shown.err and "Older ones are left out" in shown.err
+    assert "the wanted model in 1 of 1" in shown.out
+
+
+def test_a_name_the_terminal_cannot_show_is_no_crash(monkeypatch):
+    screen = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(who.sys, "stdout", screen)
+    monkeypatch.setattr(who, "load", lambda: [{"name": "x", "calls": [call(agent="\u88c1\u5224")]}])
+    assert who.main(["--recorded"]) == 0
+    screen.flush()
+    assert b"??" in screen.buffer.getvalue()
 
 
 def test_a_refusal_is_said_plainly_and_the_token_stays_out(sentry, capsys):
