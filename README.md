@@ -17,7 +17,7 @@ minutes Google began to refuse calls: the daily quota was spent. With that quota
 four later days; on the days of the 2 and the 1, Google was overloaded. In one run with the judge on an open-weight model at another provider, all 15 came from it.
 
 **What came of it.** Every traced verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
-[the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2.
+[the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2. On the 14 files of Dec 22: the same on 13, another one on 1.
 
 ## What FinZeta is
 
@@ -243,7 +243,19 @@ settings to read, `SENTRY_DSN` to record the answers and `GEMINI_API_KEY`. `--st
 On Dec 25 the judge came back for the run of Dec 17. It read all 12 files that a stand-in had signed and said the same on 10. On the other two, Titan and
 UltraTech Cement, the stand-in had said `lower` and the judge said `keep`. Asked again about the 3 files it had signed itself, it said the same 3 times.
 On UltraTech Cement that matters: the price model gave 52%, the stand-in's `lower` took the app to 48%, and the judge would have kept the 52%. On Titan the app's own
-rules had left the odds alone. Neither shows that the judge is right.
+rules had left the odds alone.
+
+On Dec 26 it came back for the run of Dec 22: all 14 files that a stand-in had signed, the same on 13. The other one is IndiGo, again `lower` against the judge's `keep`,
+and again it mattered: 52% had become 48%. The 1 file the judge had signed itself: the same.
+
+| First signed by | Files | The judge says the same | Something else |
+|---|---|---|---|
+| Stand-ins, Dec 17 | 12 | 10 | 2 |
+| Stand-ins, Dec 22 | 14 | 13 | 1 |
+| The judge itself (control) | 4 | 4 | 0 |
+
+All three times the stand-in had said `lower` and the judge said `keep`. One more file, from a live check of Infosys on Dec 23, was asked apart from this count: there `keep` became `raise`.
+None of this shows that the judge is right.
 The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
 
 ### Put a judge on trial

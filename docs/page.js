@@ -39,7 +39,7 @@ function cameBack(run) {
   if (!list.length) return "";
   const n = same(list), files = list.length === waited.length ? `all ${list.length} files` : `${list.length} of the ${waited.length} files`;
   return `On ${laterDay(list[0].later)} the judge came back. It read ${files} that stand-ins had signed, straight out of their traces. It said the same as the stand-in on ${n}${n < list.length ? `, and something else on ${list.length - n}` : ""}.`
-    + (control.length ? ` I also asked it again about ${control.length === 1 ? "the one it had" : `the ${control.length} it had`} signed itself: the same on ${same(control)}.` : "");
+    + (control.length ? ` I also asked it again about ${control.length === 1 ? "the one it had" : `the ${control.length} it had`} signed itself: ${control.length > 1 ? `the same on ${same(control)}` : same(control) ? "the same" : "something else"}.` : "");
 }
 const laterDay = (later) => new Date(later.timestamp).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" });
 const agreed = (run) => run.verdicts.filter((v) => new Set(v.leans).size === 1).length;
