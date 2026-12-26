@@ -14,7 +14,7 @@ green in Sentry. The judge had signed 3.** Smaller models, the stand-ins, had si
 
 **Why it happened.** [The traces](#sentry-agent-tracing) showed that the desk's other agents had received 15 of the 18 answers the judge's model gave, and after five
 minutes Google began to refuse calls: the daily quota was spent. With that quota reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on
-four later days; on the days of the 2 and the 1, Google was overloaded. In one run with the judge on an open-weight model at another provider, all 15 came from it.
+four later days; on the days of the 2 and the 1, Google was overloaded, and on the first of them failed calls also used up the day's quota. In one run with the judge on an open-weight model at another provider, all 15 came from it.
 
 **What came of it.** Every traced verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
 [the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2. On the 14 files of Dec 22: the same on 13, another one on 1.
@@ -68,8 +68,8 @@ network refuses the judge's model, and the trace shows a Lite model answering fo
 ### Ask who signed, in the browser
 
 [**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17 as signed slips, all green, and lets you guess which 3 the judge
-really signed. Then the judge comes back, and you see where it says something else. Each slip opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
-live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that no prompt and no answer text is in it.
+really signed. Then the judge comes back, and you see where it says something else. Each slip opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, with the judge's later answers of Dec 25 and 26, not a
+live lookup. What each first verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that no prompt and no answer text is in it.
 
 ### Repeat the finding without a key
 
