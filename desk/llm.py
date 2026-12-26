@@ -240,11 +240,13 @@ class LLM:
         fake: Callable[[str, str, str, type[BaseModel]], dict] | None = None,
         *,
         check_defaults: bool = True,
+        exact_tries: int = 4,
     ):
         """Set the mode, the response cache and the rate limiter."""
         self.mode = mode or os.environ.get("DESK_LLM", "live")
         self.signatures = int(SIGNATURES)
         self.fake = fake
+        self.exact_tries = exact_tries  # calls for one answer that no other model may give
         self.cache_path = Path(cache_path) if cache_path else DEFAULT_CACHE
         self.cache: dict[str, dict] = {}
         self.lock = threading.Lock()
@@ -416,7 +418,7 @@ class LLM:
         models = [model] if exact else [model, *FALLBACKS.get(model, [])]
         last, strong_tries = None, 0
         deadline = time.monotonic() + STRONG_PATIENCE
-        tries = 4 if exact else 8
+        tries = self.exact_tries if exact else 8
         for number in range(1, tries + 1):
             left = deadline - time.monotonic()
             if models[0] == STRONG_MODEL and (strong_tries == STRONG_TRIES or left <= 0):

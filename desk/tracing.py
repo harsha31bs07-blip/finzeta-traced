@@ -129,11 +129,14 @@ def failed(error: Exception | str) -> None:
 
 
 @contextmanager
-def company_run(step: str, company: str) -> Iterator[None]:
-    """Open a new trace for one company; its steps share a conversation id, so Sentry shows them as one session."""
+def company_run(step: str, company: str, *, conversation: str | None = None) -> Iterator[None]:
+    """Open a new trace for one company; its steps share a conversation id, so Sentry shows them as one session.
+
+    A step of a later process can name the conversation it belongs to.
+    """
     with sentry_sdk.isolation_scope():
         sentry_sdk.new_trace()
-        sentry_sdk.ai.set_conversation_id(f"{RUN_ID}-{re.sub(r'[^A-Za-z0-9]+', '-', company)}")
+        sentry_sdk.ai.set_conversation_id(conversation or f"{RUN_ID}-{re.sub(r'[^A-Za-z0-9]+', '-', company)}")
         attributes = {"sentry.op": "desk.company", **_named({"company": company, "run_id": RUN_ID})}
         with sentry_sdk.start_span(name=f"{step} {company}", attributes=attributes, parent_span=None):
             yield
@@ -151,8 +154,8 @@ def judge_ids() -> Iterator[dict[str, str]]:
 
 
 @contextmanager
-def agent(name: str, company: str) -> Iterator[None]:
-    """Wrap one agent's work; every span inside carries the agent's name."""
+def agent(name: str, company: str, *, links: list[dict[str, str]] | None = None) -> Iterator[None]:
+    """Wrap one agent's work; every span inside carries the agent's name. Links point at spans of other traces."""
     with sentry_sdk.new_scope() as scope:
         scope.set_attribute("gen_ai.agent.name", name)
         attributes = {
@@ -161,10 +164,34 @@ def agent(name: str, company: str) -> Iterator[None]:
             "gen_ai.agent.name": name,
             **_named({"company": company}),
         }
-        with sentry_sdk.start_span(name=f"invoke_agent {name}", attributes=attributes) as current:
+        with sentry_sdk.start_span(name=f"invoke_agent {name}", attributes=attributes, links=links) as current:
             if name == "Judge" and current.sampled and (ids := _JUDGE_IDS.get()) is not None:
                 ids.update(trace_id=current.trace_id, judge_span_id=current.span_id)
             yield
+
+
+@contextmanager
+def decision(wanted: str, state: str, questions: dict[str, dict]) -> Iterator[Any]:
+    """Record a verdict as Sentry's own decision span: the file, the questions, who was asked, and who answered.
+
+    It is no parent of the model calls, so their place in the trace stays as it is, and it carries no tokens: they are
+    already counted on those calls.
+    """
+    asked = [{"type": "evaluation", "state": state, "questions": questions}]
+    attributes = {
+        "sentry.op": "gen_ai.decide",
+        "gen_ai.operation.name": "decide",
+        "gen_ai.request.model": wanted,
+        "gen_ai.input.messages": json.dumps(asked),
+    }
+    with sentry_sdk.start_span(name=f"decide {wanted}", attributes=attributes, active=False) as current:
+        yield current
+
+
+def decided(current: Any, model: str, answers: dict[str, dict]) -> None:
+    """Add the answers to a decision span, and the model that really gave them."""
+    current.set_attribute("gen_ai.response.model", model)
+    current.set_attribute("gen_ai.output.messages", json.dumps([{"type": "evaluation", "answers": answers}]))
 
 
 @contextmanager

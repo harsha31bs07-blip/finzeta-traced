@@ -498,6 +498,12 @@ function ruledBy(f) {
     ? `<p class="sub"><span class="pill warn">Stand-in</span> ${esc(f.judge_model)} made this call, not the judge's own model. Another model can decide differently.</p>`
     : `<p class="sub">Decided by the judge's own model, ${esc(f.judge_model)}.</p>`;
 }
+// The judge's block, as on the public page: the signature is struck out when a stand-in gave the verdict.
+function judgeSlip(f) {
+  const by = ruledBy(f), signed = f.judge_model && !f.verdict;
+  if (!by && !f.trace_id) return "";
+  return `<div class="slip${signed && f.judge_stand_in ? " not-judge" : ""}">${signed ? `<span class="ink" aria-hidden="true">Judge</span>` : ""}${by}${f.trace_id ? `<button type="button" class="ask-who" data-receipt aria-haspopup="dialog">Who signed this?</button>` : ""}</div>`;
+}
 function standInNote(rows) {
   const known = rows.filter((f) => f.judge_model && !f.verdict), n = known.filter((f) => f.judge_stand_in).length;
   return n ? ` A stand-in model made ${n} of the ${known.length} calls, not the judge's own model.` : "";
@@ -618,7 +624,7 @@ function companyHtml(d, c) {
   const f = d.forecast, e = d.explanation || {};
   const verified = d.claims.filter((x) => x.verified), dropped = d.claims.filter((x) => !x.verified);
   return `
-      <div class="card-head"><h2 id="h-company" tabindex="-1">${logo(c, "lg")}${esc(nm(c))} <span class="sub">${esc(c)} · ${esc(f.sector)}</span></h2>
+      <div class="card-head"><h2 id="h-company" tabindex="-1">${logo(c, "lg")}${esc(nm(c))} <span class="sub">${nm(c) === c ? "" : `${esc(c)} · `}${esc(f.sector)}</span></h2>
         <span class="sub">statistical model ${pct(f.p_base)} → desk ${pct(f.p_final)} (${f.p_final === f.p_base ? "unchanged" : points(f.p_final - f.p_base)} after the debate)
         </span>
         <span class="company-actions"><button type="button" class="star" data-watch="${esc(c)}" aria-pressed="${WATCH.has(c)}" aria-label="Watch ${esc(c)}"></button>
@@ -638,7 +644,7 @@ function companyHtml(d, c) {
       <div class="views">${f.views.map((v) => `<div class="view"><div class="who">${esc(v.agent)}
         <span class="pill ${v.stance === "up" ? "ok" : v.stance === "down" ? "bad" : ""}">${esc(v.stance)}</span></div>
         <p>${withCites(v.argument)}</p>${v.challenge ? `<div class="challenge">Challenge ${withCites(v.challenge)}</div>` : ""}</div>`).join("")}</div></details>
-      <h3>Judge</h3>${ruledBy(f)}${f.trace_id ? `<button type="button" class="cite" data-receipt aria-haspopup="dialog">Who signed this?</button>` : ""}
+      <h3>Judge</h3>${judgeSlip(f)}
       <p>${withCites(f.thesis)}</p>
       <dl class="kv"><dt>Strongest objection</dt><dd>${withCites(f.strongest_objection) || "<span class='sub'>No objection backed by a verified claim.</span>"}${computedNote(f, "strongest_objection")}</dd>
         <dt>What would change the call</dt><dd>${withCites(f.what_would_change) || "<span class='sub'>No trigger backed by a verified claim.</span>"}${computedNote(f, "what_would_change")}</dd>
@@ -718,9 +724,51 @@ function receiptText(f, record) {
     }
   });
   lines.push(`Sentry trace ${record.trace_id}`);
-  const summary = differences.join(" ") || (complete ? "Sentry's record matches this page." : "The record cannot confirm every signature.");
+  let summary = differences.join(" ") || (complete ? "Sentry's record matches this page." : "The record cannot confirm every signature.");
+  const later = record.later; // the judge's own model came back to this file: python -m desk countersign
+  if (later) {
+    const when = new Date(later.timestamp).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
+    summary += ` The judge has since read the same file${later.lean === later.first_lean ? " and says the same" : `: it says ${later.lean}, not ${later.first_lean}`}.`;
+    lines.push("", "The judge came back", `Answered: ${later.model}`, `${when} IST`,
+      `It read the same file, taken from the trace above. It says ${later.lean}, the first verdict was ${later.first_lean}.`, `Sentry trace ${later.trace_id}`);
+  }
   const copied = record.recorded_on && new Date(`${record.recorded_on}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
   return [summary + (copied ? ` Copied from Sentry on ${copied}.` : ""), lines.join("\n")];
+}
+
+// The words of receiptText drawn as a receipt: what each signer said on top, then one row for each fact.
+function receiptNodes(text, f, later) {
+  const make = (tag, words, cls) => {
+    const e = document.createElement(tag);
+    if (words) e.textContent = words;
+    if (cls) e.className = cls;
+    return e;
+  };
+  const nodes = [];
+  if (later) {
+    const pair = make("div", null, "signers"), standIn = f.judge_stand_in;
+    for (const [who, lean, cls] of [[standIn ? "The stand-in said" : "The judge said", later.first_lean, standIn ? "signer standin" : "signer"], ["The judge, later", later.lean, "signer"]]) {
+      const box = make("p", null, cls);
+      box.append(make("span", who), make("b", lean));
+      pair.append(box);
+    }
+    nodes.push(pair);
+  }
+  let list = null;
+  for (const line of text.split("\n")) {
+    const row = /^(Wanted|Asked|Answered): (.+)$/.exec(line);
+    if (row) {
+      if (!list) nodes.push(list = make("dl"));
+      list.append(make("dt", row[1]), make("dd", row[2]));
+    } else {
+      list = null;
+      const part = /^((First|Second) signature|The judge came back)$/.test(line);
+      if (line) nodes.push(make(part ? "h3" : "p", line, line.startsWith("Sentry trace") ? "trace" : null));
+    }
+  }
+  const receipt = make("div", null, "receipt");
+  receipt.append(...nodes);
+  return receipt;
 }
 
 async function showReceipt() {
@@ -730,9 +778,9 @@ async function showReceipt() {
     const record = await api(`/api/receipt/${encodeURIComponent(company.forecast.company)}`);
     if (request !== sourceRequest || company !== CURRENT || $("#company").hidden) return;
     const [summary, text] = receiptText(company.forecast, record);
-    $("#src-title").textContent = `Who signed this? · ${company.forecast.company}`;
+    $("#src-title").textContent = `Who signed this? · ${nm(company.forecast.company)}`;
     $("#src-meta").textContent = summary;
-    $("#src-text").textContent = text;
+    $("#src-text").replaceChildren(receiptNodes(text, company.forecast, record.later));
     $("#source").showModal();
     $("#src-text").scrollTop = 0;
   } catch (err) {

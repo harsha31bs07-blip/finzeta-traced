@@ -1,11 +1,25 @@
-# FinZeta: an AI research desk that shows its proof
+# FinZeta: who signed this verdict?
 
-**On Dec 17 the judge asked for its own Gemini model, and for 12 of 15 companies a smaller Lite model answered. All 12 of
-those spans were green.** [Sentry Agent Tracing](#sentry-agent-tracing) showed why: the desk's other agents had received 15 of the 18
-answers its model gave, and the daily quota was gone after five minutes. With that quota
-reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on four later days; on the days of the 2 and the 1, Google was overloaded.
-In one run with the judge on an open-weight model at another provider, all 15 came from it.
-[Repeat the finding](#repeat-the-finding-without-a-key) or [see a whole trace](#see-a-trace-without-any-key), both without a key.
+**FinZeta's AI agents set the odds that a stock beats the market, and a bigger model, the judge, has the last word. On Dec 17 all 15 verdicts were
+green in Sentry. The judge had signed 3.** Smaller models, the stand-ins, had signed the other 12.
+
+[![Fifteen paper slips, all signed "Judge" and stamped ok. After a click on "Ask Sentry", 12 signatures are crossed out and labelled stand-in](docs/who-signed.gif)](https://harsha31bs07-blip.github.io/finzeta-traced/)
+
+| Four ways in | |
+|---|---|
+| **Guess the 3** | [Play it in the browser](https://harsha31bs07-blip.github.io/finzeta-traced/), no login, then let the judge come back |
+| **Watch the agents run** | [One company, call by call](https://harsha31bs07-blip.github.io/finzeta-traced/#watch), as Sentry recorded it |
+| **Count it yourself** | `python who_answered.py --recorded --agent Judge` reads [the real records of six runs](#repeat-the-finding-without-a-key), no key |
+| **Ask your own project** | [`who_answered.py`](#ask-your-own-traces) shows which model gave each of your agents its last answer (needs your Sentry token) |
+
+**Why it happened.** [The traces](#sentry-agent-tracing) showed that the desk's other agents had received 15 of the 18 answers the judge's model gave, and after five
+minutes Google began to refuse calls: the daily quota was spent. With that quota reserved, the judge's own model gave 15, 2, 13 and 1 of 15 verdicts on
+four later days; on the days of the 2 and the 1, Google was overloaded, and on the first of them failed calls also used up the day's quota. In one run with the judge on an open-weight model at another provider, all 15 came from it.
+
+**What came of it.** Every traced verdict now has a button, [Who signed this?](#who-signed-this), that asks Sentry. And because a trace keeps the whole file,
+[the judge came back](#the-judge-comes-back) eight days later and read the 12 files itself: the same verdict on 10, another one on 2. On the 14 files of Dec 22: the same on 13, another one on 1.
+
+## What FinZeta is
 
 FinZeta researches Indian companies, lets agents with different views argue over verified claims, and builds a risk-managed
 **paper** portfolio for first-time investors.
@@ -45,17 +59,59 @@ python -m tests.trace_demo           # prints the trace of one made-up company
 With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`. The two
 refused calls also arrive there as errors, so expect an issue.
 
+The row to look for is the verdict: `decide gemini-3.5-flash  keep, signed_by gemini-3.1-flash-lite`. It carries the name of the judge's model, which was asked, and a Lite model gave it.
+
 The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
 network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
 `parse ViewOut` span fails, and the last line shows the tokens it cost, which the desk's own meter misses.
 
 ### Ask who signed, in the browser
 
-[**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17, all green, and lets you guess which 3 the judge signed. Each card
-opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, not a
-live lookup. What each verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that no prompt and no answer text is in it.
+[**Who signed this?**](https://harsha31bs07-blip.github.io/finzeta-traced/) shows the 15 verdicts of Dec 17 as signed slips, all green, and lets you guess which 3 the judge
+really signed. Then the judge comes back, and you see where it says something else. Each slip opens the record that Sentry holds for it, on that day and on five others. No key and no account. The page is [`docs/`](docs): a copy of Sentry's records of Dec 24, with the judge's later answers of Dec 25 and 26, not a
+live lookup. What each first verdict said comes from the app's saved answers. `tests/test_signed_page.py` checks its counts and that no prompt and no answer text is in it.
 
 ### Repeat the finding without a key
+
+```bash
+python who_answered.py --recorded --agent Judge   # the real records of six runs
+```
+
+```
+== Dec 17, before the fix
+Who gave the last answer?
+  Judge    the wanted model in 3 of 15 | gemini-3.1-flash-lite 9, gemini-3.6-flash 3, gemini-3.5-flash-lite 3
+Who got the answers of gemini-3.5-flash, wanted by Judge?
+  15 of 18 went to other agents: Forensic skeptic (investigation) 8, Judge 3, Fundamentals analyst 2, ...
+Would comparing asked with answered have told you?
+  Judge    flags 0 of 12 by a stand-in, and 2 of 3 by the wanted model
+```
+
+(Shortened.) [`traces/model_calls.json`](traces/model_calls.json) holds the 1,446 model calls of these runs as Sentry recorded them, copied on Dec 25: agent, model
+wanted, asked and answered, time, status and tokens. No prompts and no answers. `tests/test_who_answered.py` recomputes our numbers from it, so a wrong one fails the build.
+
+**The obvious check gets this backwards.** Sentry records the model a call asked for and the one that answered, so comparing the two looks like the way to find a swap. On the
+five days with the judge on Gemini it flags none of the 41 verdicts that a stand-in signed, and 33 of the 34 that the judge signed itself. A fallback in our own code asks the small model
+directly, so asked and answered are the same. And Google answers for `gemini-3.5-flash` under the name `gemini-3.6-flash`, so the real judge looks like the swap. In 18 of the
+41 the trace holds no call to the judge's model at all: the desk saw that this model was not free and asked a small one directly. Only the model we had *wanted* shows it, and a trace holds that only if you record it (`finzeta.model_requested`).
+
+### Ask your own traces
+
+The same file reads any Sentry project. It uses Python's standard library only, needs a token with the single permission `org:read` in `SENTRY_AUTH_TOKEN`, and asks for no prompts and no answers:
+
+```bash
+python who_answered.py --org my-org --project my-project --days 7                                  # which models gave each agent its last answer
+python who_answered.py --org my-org --project my-project --expect "Judge=gemini-3.5-flash"         # and how often it was not the one you wanted
+```
+
+This is not special to our desk. On Dec 25 we ran one small agent in five setups against a fake server, where the wanted model was overloaded and a fallback answered. With the OpenAI Agents SDK, LangChain, LangGraph and plain
+OpenAI calls, asked and answered are the same on the call that signed. Only Pydantic AI's `FallbackModel` shows a difference, because it records the whole list of models as asked. With `--expect` the tool names the stand-in in all five.
+
+If your calls record the wanted model, name that attribute with `--wanted`. An agent run is the group of model calls below one agent span. For data kept in the EU add `--url https://de.sentry.io`.
+If the wanted model answers under another name, the tool counts it as the same model and says so: only you can tell an alias from a swap at the provider. Of a busy project it
+reads the newest 10,000 records.
+
+### Simulate the cause without a key
 
 ```bash
 python -m tests.quota_demo           # 15 made-up companies, analysed twice; about 20 seconds
@@ -118,6 +174,7 @@ no model calls and no token data.
 | `analyse <company>`, `explain <company>` | `tracing.company_run` | one trace each; both share a conversation id |
 | `invoke_agent <agent>` | `tracing.agent` | who worked; for structured answers also the model asked for and the model that answered (`finzeta.model_requested`, `finzeta.model_used`); for a verdict also `finzeta.stand_in` |
 | `signature <model>` | `desk/agents.py` | with two signatures: one of the two below the Judge span; `finzeta.model_requested`, `finzeta.model_used` |
+| `decide <model>` | `tracing.decision` | the verdict as Sentry's own [decision span](https://docs.sentry.io/product/agents/conversations/#decision-spans), a row in the conversation: the file, the question, the answer and `signed_by`, the model that gave it. The row itself is named after the model that was asked. It has no tokens (they are on the `chat` spans), but Sentry's dashboards count it as one more LLM call |
 | `chat <model>` | Sentry's Google GenAI integration, and its OpenAI integration for an open-weight judge | every attempt, also the failed ones, with the tokens the API reports (a refused call has none); `finzeta.attempt`, `finzeta.fallback`; for a refused or unanswered call `error.type`: the HTTP status, `429_per_day` for a spent daily quota, `no_response` for a call that was cut or hung up |
 | `execute_tool <tool>` | `tracing.tool` | arguments and result of `find_passage`, `get_metric`, `verify_quote`; `finzeta.tool_empty`, `finzeta.tool_repeated` |
 | `wait for rate limit <model>` | `desk/llm.py` | time spent waiting for a slot, apart from model time |
@@ -159,6 +216,52 @@ python -m desk serve --companies INFY
 The token stays on the server. A forecast made without tracing, like the saved ones in `outputs/`, has no trace and so no button. A verdict that
 came from the cache made no model call, so there is no record to show. A new verdict needs about two minutes to arrive in Sentry.
 
+### The judge comes back
+
+A trace keeps the whole file that a verdict was based on. So when the judge's own model was missing and a stand-in signed, the
+judge can still rule on exactly that file, later:
+
+```bash
+python -m desk countersign --environment before --list   # who signed, and which verdicts wait; no model call
+python -m desk countersign --environment before          # ask the judge's own model, once per file
+```
+
+`before` is the `SENTRY_ENVIRONMENT` of the run. It needs the settings of [Who signed this?](#who-signed-this): the three `SENTRY_*`
+settings to read, `SENTRY_DSN` to record the answers and `GEMINI_API_KEY`. `--start` and `--end` (UTC) pick one run, and `--own` asks again about the verdicts that the judge signed itself, as a control.
+
+- **It reads only Sentry.** The file comes from `gen_ai.system_instructions` and `gen_ai.input.messages` of the call that signed. If a trace
+  holds only a part of it, or a masked phone number or e-mail address, that verdict is left out and counted.
+- **Nobody stands in this time.** Only the judge's own model is asked. When its free calls are used up, or Google is overloaded, the
+  command stops; the next run goes on where it stopped, because Sentry already holds the answers.
+- **The answer is a new Judge span** in the environment `countersign`, in a trace of its own. It has a span link to the first verdict, shares its conversation and
+  carries `finzeta.countersigns` (the id of the first Judge span), `finzeta.first_model`, `finzeta.first_lean`, `finzeta.lean` and
+  `finzeta.same_lean`. To see where the judge says something else: `has:finzeta.countersigns tags[finzeta.same_lean,boolean]:false`.
+  Sentry's trace view does not show this kind of link, but a search finds it: `sentry.links:*<id of the first Judge span>*`.
+- **The first verdict stays.** The odds on the page do not move. "Who signed this?" shows both answers. That the judge says something else does not mean
+  that it is right.
+
+On Dec 25 the judge came back for the run of Dec 17. It read all 12 files that a stand-in had signed and said the same on 10. On the other two, Titan and
+UltraTech Cement, the stand-in had said `lower` and the judge said `keep`. Asked again about the 3 files it had signed itself, it said the same 3 times.
+On UltraTech Cement that matters: the price model gave 52%, the stand-in's `lower` took the app to 48%, and the judge would have kept the 52%. On Titan the app's own
+rules had left the odds alone.
+
+On Dec 26 it came back for the run of Dec 22: all 14 files that a stand-in had signed, the same on 13. The other one is IndiGo, again `lower` against the judge's `keep`,
+and again it mattered: 52% had become 48%. The 1 file the judge had signed itself: the same.
+
+| First signed by | Files | The judge says the same | Something else |
+|---|---|---|---|
+| Stand-ins, Dec 17 | 12 | 10 | 2 |
+| Stand-ins, Dec 22 | 14 | 13 | 1 |
+| The judge itself (control) | 4 | 4 | 0 |
+
+All three times the stand-in had said `lower` and the judge said `keep`. One more file, from a live check of Infosys on Dec 23, was asked apart from this count: there `keep` became `raise`.
+None of this shows that the judge is right.
+
+Is it only chance? The stand-ins were asked again on Dec 25, five times for each of the 12 files of Dec 17: 59 of 59 answers were the same as the first (UltraTech Cement 5 of 5, Titan 4 of 4, the 60th hit the daily limit).
+The judge, asked once more about UltraTech Cement, said `keep` again; for Titan its free calls had run out. In two wider tests each small model changed its own answer in 1 to 3% (50 files, Dec 9)
+and 4 to 9% (15 files, Dec 23) of the comparisons, and the two differed from each other in 16% and 12%.
+The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
+
 ### Put a judge on trial
 
 ```bash
@@ -175,6 +278,7 @@ python -m desk trial --marks agent  # the research agent reads the files first, 
 
 The right answer follows the judge's own instructions. The cases are clear on purpose: they show whether a judge follows evidence
 or noise. They cannot say who is right on an unclear file.
+An AI assistant wrote the cases under the author's direction, the last 30 after the first 60 had been judged.
 
 In the real desk each claim reaches the judge marked with its direction and weight, by the agent that found it: mostly the research agent. So the
 trial has three versions of the same 90 files. Right verdicts of 90, one pass each unless noted:
@@ -256,6 +360,11 @@ The same 15 companies, four runs on the free tier (the strong model allows 20 ca
   measured. A majority of three votes lowered the 24% to 14%. So it is an option (see [Models and cost](#models-and-cost)), not the default.
 - **The desk's own cost meter was wrong, and Sentry showed it.** It said $0.11 for the Dec 20 run, Sentry's cost column $0.28. Two of the three
   models had no price in our table and counted as free. Now all three have one, and calls without a price are counted instead of hidden.
+- **A tool was wrong, and every span was green.** The skeptic checks its quotes with `verify_quote`. In seven runs it refused 30 of 117, and 7 of the 30 were word for word in the filing.
+  Passages are escaped before a model reads them, so that a filing cannot close its own tag and give orders. Most of the time the model writes the `&` of a name as it is. Seven times it copied our `&amp;`
+  (`Larsen &amp; Toubro Limited has informed the Exchange`), and all seven were refused. They are three statements, two resignations and a lower margin, and the agent tried each again: two or three times. The same check
+  also dropped one of the 957 claims that the agents reported in these runs. Fixed on Dec 25. Checked again with the fix, those seven and that claim pass, and no other result changes. In a live check of one company on the same day the model
+  copied `Water &amp; Effluent Treatment`, and the quote passed.
 - **The skeptic queued for every single tool.** In all four runs each of its 275 messages with a tool call held exactly one, and each message
   waits for a rate-limit slot and sends the whole history again. The prompt now asks for several at once. Tested on Dec 22 on the search alone (same
   15 companies, same claims, one run per prompt): 54 successful calls instead of 101, 102,620 input tokens instead of 205,502, 24 of 33 findings
@@ -531,3 +640,4 @@ uvicorn, pytest; development tools: ruff.
 The code and its documentation are under the [MIT License](LICENSE). It does not cover what belongs to others: the
 filings, news and prices in `data/`, the passages quoted from them in `outputs/` and `replay/`, and the company logos in
 `desk/static/logos/` (licence per logo in `credits.json`). Those keep their owners' terms; see [Data sources](#data-sources).
+The signature in `docs/` and in the app is set in Kalam Bold by Indian Type Foundry, [SIL Open Font License 1.1](docs/Kalam-OFL.txt).

@@ -23,7 +23,7 @@ KEY = "fake-nvidia-secret"
 def open_model(monkeypatch):
     monkeypatch.setenv("NVIDIA_API_KEY", KEY)
     monkeypatch.delenv("DESK_OPEN_BASE_URL", raising=False)
-    for module in (llm, pipeline):
+    for module in (agents, llm, pipeline):
         monkeypatch.setattr(module, "STRONG_MODEL", MODEL)
     lite = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
     monkeypatch.setitem(llm.FALLBACKS, MODEL, lite)

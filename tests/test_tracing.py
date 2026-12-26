@@ -519,6 +519,9 @@ def test_trace_demo_prints_agents_models_tokens_and_tools(capsys):
     assert f"chat {llm.STRONG_MODEL}  ERROR 429" in out  # the judge's model refuses, and a Lite model answers for it
     assert "tokens 100 in, 25 out" in out
     assert "execute_tool find_passage" in out and "[empty]" in out
+    row = next(line for line in out.splitlines() if "decide " in line)
+    assert llm.STRONG_MODEL in row.split("signed_by")[0]  # the row is named after the model that was asked
+    assert row.split("signed_by ")[1] in llm.FALLBACKS[llm.STRONG_MODEL]  # and says who really gave the verdict
 
 
 def test_tracing_is_off_without_a_dsn(monkeypatch):

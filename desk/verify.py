@@ -165,6 +165,20 @@ def citation_span(passage: Passage, quote: str) -> tuple[int, int] | None:
     return (passage.start + span[0], passage.start + span[1]) if span else None
 
 
+def _as_filed(quote: str, text: str) -> str:
+    """Return the quote in the passage's own words when the model copied our escaping of & < > along with it.
+
+    Passages reach a model through `html.escape`, once or, inside a tool result, twice. A quote that is there as it
+    stands stays as it is, and one that is not there either way comes back unchanged.
+    """
+    haystack, plain = normalize(text), quote
+    for _ in range(3):
+        if normalize(plain).strip(" .\"'") in haystack:
+            return plain
+        plain = plain.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")  # html.escape, backwards
+    return quote
+
+
 def check_claim(
     claim: Claim, store: Store, screening: dict[str, Screening], metrics: dict[str, Metric] | None = None
 ) -> Claim:
@@ -191,6 +205,7 @@ def check_claim(
         if doc.company not in (None, c.company):
             c.failure = f"cited document {cit.doc_id} is about another company"
             return c
+        cit.quote = _as_filed(cit.quote, p.text)
         q = normalize(cit.quote).strip(" .\"'")
         if len(q) < MIN_QUOTE or q not in normalize(p.text):
             c.failure = f"quote not found in {cit.passage_id}"

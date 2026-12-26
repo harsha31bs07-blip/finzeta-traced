@@ -1,4 +1,4 @@
-"""Command line for research, the web app, Market Shock drills, judge trials and data snapshots."""
+"""Command line for research, the web app, Market Shock drills, judge trials, countersigning and data snapshots."""
 
 from __future__ import annotations
 
@@ -36,6 +36,12 @@ def main() -> None:
     pt.add_argument("--marks", choices=("ready", "none", "agent"), default="ready", help="who marks the claims")
     pt.add_argument("--reps", type=int, default=1)
     pt.add_argument("--workers", type=int, default=3)
+    pc = sub.add_parser("countersign", help="ask the judge about verdicts in Sentry that a stand-in signed")
+    pc.add_argument("--environment", required=True, help="the Sentry environment of the run")
+    pc.add_argument("--start", help="UTC, such as 2026-12-17T09:00:00 (default: the last 30 days)")
+    pc.add_argument("--end", help="UTC, needed with --start")
+    pc.add_argument("--own", action="store_true", help="then ask again about the verdicts the judge signed itself")
+    pc.add_argument("--list", action="store_true", help="only show who signed; no model call")
     pf = sub.add_parser("fetch", help="pull the live sources into a snapshot folder")
     pf.add_argument("--out", default="data")
     pf.add_argument("--only", nargs="*", help="universe prices nse rbi news (default: all)")
@@ -55,6 +61,18 @@ def main() -> None:
             tracing.init(environment="trial" if a.marks == "ready" else f"trial-{a.marks}")
             trial.run(a.model, a.reps, a.workers, a.marks)
         return
+    if a.cmd == "countersign":
+        from .countersign import run
+
+        if bool(a.start) != bool(a.end):
+            pc.error("--start and --end belong together")
+        missing = [n for n in ("SENTRY_ORG", "SENTRY_PROJECT", "SENTRY_AUTH_TOKEN") if not os.environ.get(n)]
+        if missing:
+            pc.error(f"set {', '.join(missing)} first; the README says how")
+        tracing.init(environment="countersign")
+        period = {"start": a.start, "end": a.end} if a.start else {}
+        done = run(a.environment, own=a.own, only_list=a.list, **period)
+        raise SystemExit(0 if done or a.list else 1)
     tracing.init()
 
     if a.cmd == "fetch":

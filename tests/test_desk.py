@@ -1,8 +1,10 @@
+import html
+
 import pandas as pd
 import pytest
 
 from desk import guard, portfolio
-from desk.llm import LLM
+from desk.llm import LLM, passage_block
 from desk.pipeline import Desk
 from desk.schemas import Citation, Claim, DocStatus, Document, Kind
 from desk.store import Store
@@ -94,6 +96,47 @@ def test_citation_checks():
         ],
     )
     assert "screened out" in check_claim(poisoned, store, s).failure
+
+
+FILED = "Mr. Rao, head of R&D at Larsen & Toubro, has resigned. Current ratio < 1 and debt > 2 times equity."
+
+
+def _filing(text):
+    doc = Document(doc_id="LT-1", kind=Kind.FILING, date=pd.Timestamp("2026-12-01").date(), company="LT", text=text)
+    store = Store([doc])
+    return store, guard.screen([doc]), store.by_doc["LT-1"][0]
+
+
+@pytest.mark.parametrize("times_escaped", [0, 1, 2])
+def test_a_quote_copied_as_the_model_saw_it_is_found(times_escaped):
+    store, screening, pid = _filing(FILED)
+    assert "R&amp;D at Larsen &amp; Toubro" in passage_block([(store.docs["LT-1"], store.passages[pid])])
+    seen = FILED
+    for _ in range(times_escaped):
+        seen = html.escape(seen, quote=False)
+    claim = Claim(
+        company="LT",
+        text="The head of research has resigned.",
+        citations=[Citation(doc_id="LT-1", passage_id=pid, quote=seen)],
+    )
+    checked = check_claim(claim, store, screening)
+    assert checked.verified, checked.failure
+    cited = checked.citations[0]
+    assert cited.quote == FILED  # the page shows the filing's own words
+    assert store.passages[pid].text[cited.start : cited.end] == FILED.rstrip(".")
+
+
+def test_undoing_the_escape_lets_no_false_quote_through():
+    store, screening, pid = _filing(FILED + " The form says &amp; in full.")
+
+    def check(quote):
+        citation = Citation(doc_id="LT-1", passage_id=pid, quote=quote)
+        return check_claim(Claim(company="LT", text="It is so.", citations=[citation]), store, screening)
+
+    assert "quote not found" in check("Mr. Rao, head of R&amp;D at Tata Steel, has resigned").failure
+    assert "quote not found" in check("Mr. Rao, head of R&copy at Larsen & Toubro").failure
+    literal = check("The form says &amp; in full")
+    assert literal.verified and literal.citations[0].quote == "The form says &amp; in full"
 
 
 def test_portfolio_limits():
