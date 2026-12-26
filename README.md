@@ -59,7 +59,7 @@ python -m tests.trace_demo           # prints the trace of one made-up company
 With `SENTRY_DSN` set, `python -m tests.trace_demo --send` sends it to that project instead, environment `trace-demo`. The two
 refused calls also arrive there as errors, so expect an issue.
 
-The row to look for is the verdict: `decide gemini-3.5-flash  keep, signed_by gemini-3.1-flash-lite`. It carries the name of the judge's model, which was asked, and a Lite model gave it.
+The row to look for is the verdict: `decide gemini-3.5-flash  keep, signed_by gemini-3.1-flash-lite`. It carries the name of the judge's model, which was wanted, and a Lite model gave it.
 
 The demo uses the real Sentry SDK and the real Gemini client over a fake network, so its token counts are made up. The
 network refuses the judge's model, and the trace shows a Lite model answering for it. One answer is cut off: its
@@ -255,12 +255,31 @@ and again it mattered: 52% had become 48%. The 1 file the judge had signed itsel
 | The judge itself (control) | 4 | 4 | 0 |
 
 All three times the stand-in had said `lower` and the judge said `keep`. One more file, from a live check of Infosys on Dec 23, was asked apart from this count: there `keep` became `raise`.
-None of this shows that the judge is right.
+"The same" means the same direction: `raise`, `lower` or `keep`. The strength (1 or 2) went from 2 to 1 in two of the 23, Tata Steel and Bharti Airtel of Dec 17, and in one control, Bharti Airtel of Dec 22. None of this shows that the judge is right.
 
-Is it only chance? The stand-ins were asked again on Dec 25, five times for each of the 12 files of Dec 17: 59 of 59 answers were the same as the first (UltraTech Cement 5 of 5, Titan 4 of 4, the 60th hit the daily limit).
+Is it only chance? The stand-ins were asked again on Dec 25, five times for each of the 12 files of Dec 17: 59 of 59 answers had the same direction as the first (UltraTech Cement 5 of 5, Titan 4 of 4, the 60th hit the daily limit), and 55 of 59 also the same strength.
 The judge, asked once more about UltraTech Cement, said `keep` again; for Titan its free calls had run out. In two wider tests each small model changed its own answer in 1 to 3% (50 files, Dec 9)
 and 4 to 9% (15 files, Dec 23) of the comparisons, and the two differed from each other in 16% and 12%.
 The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
+
+### Get an alarm when a stand-in signs
+
+A stand-in's verdict is green, so no error monitor sees it. A metric monitor in Sentry does, because every call for a verdict records the model that was wanted:
+
+```text
+count(span.duration) above 0 in 1 hour, where
+gen_ai.agent.name contains Judge, span.status is ok, gen_ai.response.model contains flash-lite,
+has:finzeta.model_requested, and finzeta.model_requested does not contain flash-lite
+```
+
+The last condition matters. Without it the monitor raised a false alarm on Dec 23, when the small models had been asked on purpose. Tested on Dec 26, with the judge's 20 calls of the day used up, on UltraTech Cement:
+
+| Who was wanted | Who answered | The alarm |
+|---|---|---|
+| both small models, on purpose | both small models | stayed closed |
+| `gemini-3.5-flash` | refused (429), then `gemini-3.1-flash-lite` | opened 11 min 51 s after the verdict |
+
+The rule for this test, written down before it, gave the alarm 10 minutes, so it works, but slower than hoped. On Dec 22 the first rule had needed 4 min 52 s.
 
 ### Put a judge on trial
 
