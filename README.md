@@ -256,6 +256,10 @@ and again it mattered: 52% had become 48%. The 1 file the judge had signed itsel
 
 All three times the stand-in had said `lower` and the judge said `keep`. One more file, from a live check of Infosys on Dec 23, was asked apart from this count: there `keep` became `raise`.
 None of this shows that the judge is right.
+
+Is it only chance? The stand-ins were asked again on Dec 25, five times for each of the 12 files of Dec 17: 59 of 59 answers were the same as the first (UltraTech Cement 5 of 5, Titan 4 of 4, the 60th hit the daily limit).
+The judge, asked once more about UltraTech Cement, said `keep` again; for Titan its free calls had run out. In two wider tests each small model changed its own answer in 1 to 3% (50 files, Dec 9)
+and 4 to 9% (15 files, Dec 23) of the comparisons, and the two differed from each other in 16% and 12%.
 The rule for this count was written down before the first call: one answer per file, and the result is reported whatever it is.
 
 ### Put a judge on trial
